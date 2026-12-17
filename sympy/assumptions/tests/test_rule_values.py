@@ -12,7 +12,6 @@ from sympy.assumptions.number_rules import rules as number_rules
 from sympy.assumptions.rule_compiler import (All, Count, Odd, Rule,
     WildMatrix, WildSeq)
 from sympy.core import Add, I, Mul, Rational, S, Wild, pi
-from sympy.core.cache import cacheit
 from sympy.functions import acos, sqrt
 from sympy.logic.boolalg import Not
 from sympy.matrices import Matrix, MatrixBase, eye, zeros
@@ -68,7 +67,28 @@ def _is_identity(m):
     return m.expand() == eye(m.rows)
 
 
-@cacheit
+def _key(value):
+    if isinstance(value, MatrixBase):
+        return value.shape, tuple(value)
+    return value
+
+
+def _memoize(f):
+    """
+    Like ``cacheit``, but faster for matrices, which are hashed only by their
+    shape.
+    """
+    values = {}
+
+    def wrapper(*args):
+        key = tuple(map(_key, args))
+        if key not in values:
+            values[key] = f(*args)
+        return values[key]
+    return wrapper
+
+
+@_memoize
 def truth(pred, value):
     """``None`` if it is not known whether the value has the property."""
     if isinstance(value, MatrixBase):
@@ -188,7 +208,7 @@ def evaluate(expr, args, replace):
     return _apply(expr.func, *args)
 
 
-@cacheit
+@_memoize
 def _apply(func, *args):
     if any(isinstance(a, MatrixBase) for a in args) and (
             func is Inverse or func is MatPow and args[1] not in (0, 1, 2, 3)):
