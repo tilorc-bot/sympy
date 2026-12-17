@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from weakref import WeakKeyDictionary
 from sympy.core.symbol import Str
 from sympy.core.sympify import _sympify
 from sympy.logic.boolalg import Boolean, false, true
@@ -171,7 +172,7 @@ class AppliedPredicate(Boolean):
 
 # What ``rule_engine`` has collected for each class of expressions, for numbers
 # and for matrices. It is emptied when a handler is registered.
-steps_cache: dict[tuple, dict] = {}
+steps_cache: WeakKeyDictionary[type, dict] = WeakKeyDictionary()
 
 
 class PredicateMeta(type):
@@ -353,6 +354,12 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         This uses only the rules of ``number_rules`` and ``matrix_rules`` and the
         registered handlers, not logical inference.
         """
+        if type(self).eval is not Predicate.eval:
+            # Called by a subclass which overrides this method
+            try:
+                return self.handler(*args, assumptions=assumptions)
+            except NotImplementedError:
+                return None
         from sympy.assumptions.rule_engine import decide
         return decide(self, args, assumptions)
 

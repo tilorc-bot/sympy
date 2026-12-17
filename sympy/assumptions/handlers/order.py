@@ -71,6 +71,11 @@ def _(expr, assumptions):
                 return i != 0
         return fuzzy_or(nonz(i) for i in i.as_real_imag())
 
+@NonZeroPredicate.register_many(Add, Mul, Pow)
+def _(expr, assumptions):
+    # There are rules for these.
+    return None
+
 @NonZeroPredicate.register(NaN)
 def _(expr, assumptions):
     return None

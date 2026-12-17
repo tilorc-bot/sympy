@@ -47,7 +47,8 @@ from sympy.core.numbers import (ComplexInfinity, Exp1, ImaginaryUnit, NaN,
     Number, NumberSymbol)
 from sympy.core.power import Pow
 from sympy.core.singleton import S
-from sympy.core.symbol import Symbol
+from sympy.core.relational import Relational
+from sympy.core.symbol import Dummy, Symbol, Wild
 from sympy.functions.elementary.exponential import exp
 from sympy.logic.boolalg import (And, BooleanFalse, BooleanTrue, Equivalent,
     Implies, Not, Or)
@@ -59,6 +60,9 @@ from sympy.matrices.expressions.matmul import MatMul
 HANDLER, OLD_ASSUMPTION, SHAPE = 3, 4, 5
 
 COMPARE = {Q.gt: gt, Q.ge: ge, Q.lt: lt, Q.le: le}
+
+# Other subclasses of Symbol can define their own properties.
+PLAIN_SYMBOLS = (Symbol, Dummy, Wild)
 
 ATOMIC_NUMBERS = (Number, NumberSymbol, ImaginaryUnit, ComplexInfinity)
 
@@ -215,7 +219,7 @@ class Prover:
 
     def _call(self, handler, expr):
         try:
-            value = handler(expr, self.query.assumptions)
+            value = handler(expr, assumptions=self.query.assumptions)
         except NotImplementedError:
             return None
         return None if value is None else bool(value)
@@ -227,13 +231,15 @@ class Prover:
         of the class. The rules of ``rules_of``, if it is given, take the
         place of those of the class itself.
         """
-        key = cls, expr_class, rules_of
-        steps = steps_cache.get(key)
+        by_prover = steps_cache.get(expr_class)
+        if by_prover is None:
+            by_prover = steps_cache[expr_class] = {}
+        steps = by_prover.get((cls, rules_of))
         if steps is None:
             steps = {bit: [] for bit in cls.bits.values()}
             cls.collect_steps(expr_class, steps, rules_of or expr_class)
             steps = {bit: tuple(s) for bit, s in steps.items() if s}
-            steps_cache[key] = steps
+            by_prover[cls, rules_of] = steps
         return steps
 
     @classmethod
@@ -245,6 +251,13 @@ class Prover:
         if there is none for a more specific class.
         """
         specific = handled = 0
+        for pred, bit in cls.bits.items():
+            for types, handler in pred.handler.funcs.items():
+                # Virtual superclasses, such as abstract base classes
+                if (len(types) == 1 and types[0] not in expr_class.__mro__
+                        and issubclass(expr_class, types[0])):
+                    steps[bit].append((HANDLER, handler))
+                    handled |= bit
         for c in expr_class.__mro__:
             general = issubclass(Expr, c)
             if c is Expr:
@@ -306,7 +319,7 @@ class NumberProver(Prover):
     def new_facts(self, expr):
         true, false = self.assumed.get(expr, (0, 0))
         cls = type(expr)
-        if issubclass(cls, Symbol):
+        if cls in PLAIN_SYMBOLS:
             t, f = _symbol_facts(expr)
         elif issubclass(cls, ATOMIC_NUMBERS):
             t, f = _number_facts(expr)
@@ -335,7 +348,7 @@ class NumberProver(Prover):
                 steps[cls.names[name]].insert(0, (OLD_ASSUMPTION, 'is_' + name))
             if issubclass(expr_class, Add):
                 steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
-        elif not issubclass(expr_class, Symbol):
+        elif expr_class not in PLAIN_SYMBOLS:
             for name in cls.old_assumptions:
                 if not specific & cls.names[name]:
                     steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
@@ -400,10 +413,10 @@ class MatrixProver(Prover):
 
     @classmethod
     def collect_steps(cls, expr_class, steps, rules_of):
-        """The shape comes first when the matrix is asked to be square."""
+        """Whether a matrix expression is square is seen from its shape."""
+        super().collect_steps(expr_class, steps, rules_of)
         if issubclass(expr_class, MatrixExpr):
             steps[SQUARE].append((SHAPE,))
-        super().collect_steps(expr_class, steps, rules_of)
 
     def evaluate(self, bit, facts):
         rows, cols = facts.expr.shape
@@ -479,6 +492,9 @@ class Query:
         if isinstance(proposition, Equivalent):
             values = {self.prove(arg) for arg in proposition.args}
             return None if None in values else len(values) == 1
+        if isinstance(proposition, Relational):
+            # Q.is_true makes a Q.eq, Q.lt and so on of it.
+            return self.prove(Q.is_true(proposition))
         value = self._call_dispatcher(Q.is_true, (proposition,))
         return None if value is None else bool(value)
 
@@ -578,7 +594,7 @@ def _read_alternatives(clause, numbers):
 
 def _symbol_facts(symbol):
     true = false = 0
-    for name, value in symbol._assumptions.items():
+    for name, value in symbol._assumptions.copy().items():
         bit = NumberProver.names.get(name)
         if bit is not None and value is not None:
             t, f = NumberProver.implied(bit, value)

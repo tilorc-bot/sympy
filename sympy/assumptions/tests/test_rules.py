@@ -1,15 +1,21 @@
 from __future__ import annotations
 
 import ast
+import gc
+import weakref
+from abc import ABC
 from pathlib import Path
 
 from sympy.assumptions import (matrix_rules, matrix_rules_generated,
     number_rules, number_rules_generated)
 from sympy.assumptions.ask import Q, _ask_recursive
+from sympy.assumptions.assume import Predicate
 from sympy.assumptions.facts import get_known_facts_keys
 from sympy.assumptions.rule_compiler import (Rule, matrix_rules_source,
     number_rules_source)
-from sympy.core import Symbol, Wild
+from sympy.assumptions.relation.binrel import BinaryRelation
+from sympy.core import Add, Eq, Expr, Symbol, Wild, symbols
+from sympy.core.cache import clear_cache
 from sympy.matrices.expressions import MatrixSymbol, Trace
 from sympy.testing.pytest import raises
 
@@ -57,3 +63,64 @@ def test_predicate_without_facts():
     x = Symbol('x')
     assert _ask_recursive(Q.noninteger(x), Q.noninteger(x)) is True
     assert _ask_recursive(Q.noninteger(x)) is None
+
+
+def test_handlers_of_users():
+    x, y = symbols('x y')
+
+    class MyExpr(Expr):
+        pass
+
+    class MyAdd(Add):
+        pass
+
+    class MySymbol(Symbol):
+        def _eval_is_integer(self):
+            return True
+
+    class Abstract(ABC):
+        pass
+
+    class Virtual(Expr):
+        pass
+
+    Abstract.register(Virtual)
+
+    class Delegating(Predicate):
+        name = 'delegating'
+
+        def eval(self, args, assumptions=True):
+            return super().eval(args, assumptions)
+
+    class MyRelation(BinaryRelation):
+        name = 'myrelation'
+
+    Q.positive.register(MyExpr)(lambda expr, *, assumptions: True)
+    Q.positive.register(MyAdd)(lambda expr, assumptions: False)
+    Q.real.register(Abstract)(lambda expr, assumptions: True)
+    Delegating.register(Symbol)(lambda expr, assumptions: True)
+
+    assert _ask_recursive(Q.positive(MyExpr())) is True
+    assert _ask_recursive(
+        Q.positive(MyAdd(x, y)), Q.positive(x) & Q.positive(y)) is False
+    assert _ask_recursive(Q.real(Virtual())) is True
+    assert _ask_recursive(Delegating()(x)) is True
+    assert _ask_recursive(Q.integer(MySymbol('n', positive=True))) is True
+    assert _ask_recursive(
+        Q.integer(1/x), Q.integer(x) & MyRelation()(x, 2)) is None
+
+
+def test_steps_do_not_keep_classes_alive():
+    cls = type('Temporary', (Expr,), {})
+    assert _ask_recursive(Q.algebraic(cls())) is None
+    reference = weakref.ref(cls)
+    del cls
+    clear_cache()
+    gc.collect()
+    assert reference() is None
+
+
+def test_relations():
+    x, y = symbols('x y')
+    assert _ask_recursive(Eq(x, x, evaluate=False)) is True
+    assert _ask_recursive(x > y, x > y) is True
