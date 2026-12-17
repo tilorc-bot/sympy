@@ -8,7 +8,7 @@ from __future__ import annotations
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
 from sympy.core import Add, Mul, Pow, S, Symbol
-from sympy.core.numbers import I, pi
+from sympy.core.numbers import AlgebraicNumber, I, pi
 from sympy.core.logic import fuzzy_bool
 from sympy.core.relational import Eq
 from sympy.functions import exp, log
@@ -292,3 +292,10 @@ def _(mat, assumptions):
             if cond == False:
                 return False
     return ret_val
+
+
+# AlgebraicPredicate
+
+@AlgebraicPredicate.register(AlgebraicNumber)
+def _(expr, assumptions):
+    return True

@@ -47,7 +47,7 @@ from sympy.core.cache import cacheit
 from sympy.core.expr import Expr
 from sympy.core.mul import Mul
 from sympy.core.numbers import (ComplexInfinity, Exp1, ImaginaryUnit, NaN,
-    Number, NumberSymbol, Rational)
+    Number, NumberSymbol)
 from sympy.core.power import Pow
 from sympy.core.singleton import S
 from sympy.core.symbol import Symbol
@@ -129,12 +129,11 @@ class Prover:
             kind = step[0]
             if kind == WHEN:
                 _, premises, equalities, conclusion = step
-                if premises and not self._hold(premises, facts):
-                    continue
-                if equalities and not self._equalities_hold(equalities, facts):
-                    continue
-                facts.true |= conclusion[0]
-                facts.false |= conclusion[1]
+                if ((not premises or self._hold(premises, facts))
+                        and (not equalities
+                             or self._equalities_hold(equalities, facts))):
+                    facts.true |= conclusion[0]
+                    facts.false |= conclusion[1]
             elif kind == COUNT:
                 self._count(step, facts)
             elif kind == HANDLER:
@@ -157,6 +156,8 @@ class Prover:
                     facts.false |= conclusion[1]
             else:
                 self.evaluate(bit, facts)
+            # Also if the rule does not apply, since trying its premises can
+            # have decided the predicate.
             if facts.true & bit:
                 return True
             if facts.false & bit:
@@ -276,6 +277,12 @@ class NumberProver(Prover):
         'nonpositive', 'real', 'imaginary', 'complex', 'integer', 'rational',
         'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite')
 
+    # Those which are looked up first for a sum, product or power. The value is
+    # cached on the expression.
+    compound_old_assumptions = (
+        'zero', 'nonnegative', 'nonpositive', 'irrational', 'transcendental',
+        'odd', 'composite')
+
     # Those which are known of a number such as 3 or pi.
     number_assumptions = (
         'positive', 'negative', 'zero', 'real', 'imaginary', 'complex',
@@ -310,8 +317,10 @@ class NumberProver(Prover):
         """
         declared = super().collect_steps(expr_class, steps)
         is_matrix = issubclass(expr_class, MatrixExpr)
-        if (issubclass(expr_class, Expr)
-                and not issubclass(expr_class, (Symbol, Add, Mul, Pow))):
+        if issubclass(expr_class, (Add, Mul, Pow)):
+            for name in cls.compound_old_assumptions:
+                steps[cls.names[name]].insert(0, (OLD_ASSUMPTION, 'is_' + name))
+        elif issubclass(expr_class, Expr) and not issubclass(expr_class, Symbol):
             for name in cls.old_assumptions:
                 if not declared & cls.names[name]:
                     steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
@@ -347,16 +356,16 @@ class NumberProver(Prover):
 
     def _equals(self, expr, number):
         """Whether ``expr`` is equal to a rational number."""
-        if expr == number:
-            return True
-        if isinstance(expr, Rational):
-            return False
+        if isinstance(expr, Number):
+            return (expr - number).is_zero
         for relation, other in self.query.compared.get(expr, ()):
             if relation == Q.eq:
-                return bool(other == number)
+                return (other - number).is_zero
             if relation == Q.ne:
-                if other == number:
+                if (other - number).is_zero:
                     return False
+            elif relation not in COMPARE:
+                continue
             elif other.is_extended_real and not COMPARE[relation](number, other):
                 return False
         facts, other = self.facts_of(expr), self.facts_of(number)

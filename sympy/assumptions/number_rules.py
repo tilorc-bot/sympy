@@ -171,6 +171,7 @@ rules += [
     Rule(Q.rational(exp(x)), Q.zero(x)),
     Rule(~Q.rational(exp(x)), Q.rational(x), ~Q.zero(x)),
     Rule(Q.algebraic(exp(x)), Q.zero(x)),
+    Rule(Q.integer(exp(x)), Q.zero(x)),
     Rule(~Q.algebraic(exp(x)), Q.algebraic(x), ~Q.zero(x)),
 
     Rule(Q.real(log(x)), Q.positive(x)),
