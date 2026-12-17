@@ -10,7 +10,6 @@ from sympy.assumptions.ask import _ask_recursive
 from sympy.core import Add, Basic, Mul, Pow, S
 from sympy.core.logic import fuzzy_or
 from sympy.core.numbers import NaN
-from sympy.functions import acos, acot
 
 from ..predicates.order import (NegativePredicate, NonNegativePredicate,
     NonZeroPredicate, ZeroPredicate, NonPositivePredicate, PositivePredicate,
@@ -91,13 +90,3 @@ def _(expr, assumptions):
 def _(expr, assumptions):
     if expr.is_number:
         return _PositivePredicate_number(expr, assumptions)
-
-@PositivePredicate.register(acos)
-def _(expr, assumptions):
-    x = expr.args[0]
-    if _ask_recursive(Q.nonpositive(x - 1) & Q.nonnegative(x + 1), assumptions):
-        return True
-
-@PositivePredicate.register(acot)
-def _(expr, assumptions):
-    return _ask_recursive(Q.real(expr.args[0]), assumptions)

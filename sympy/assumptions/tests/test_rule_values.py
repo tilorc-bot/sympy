@@ -1,6 +1,9 @@
 """
 Checks each rule by putting in numbers or matrices. What is true of a value is
 found without ``ask``: from the value, or from ``value.is_<name>``.
+
+The numbers include infinities and a noncommutative symbol, for which every
+predicate of numbers that implies ``Q.commutative`` is false.
 """
 from __future__ import annotations
 
@@ -11,9 +14,10 @@ from sympy.assumptions.matrix_rules import (Scaled, rules as matrix_rules,
     scalar_rules)
 from sympy.assumptions.number_rules import rules as number_rules
 from sympy.assumptions.rule_compiler import (All, Count, Odd, Rule, Some,
-    WildMatrix, WildSeq)
-from sympy.core import Add, I, Mul, Rational, S, Wild, pi
-from sympy.functions import acos, sqrt
+    WildMatrix, WildSeq, number_and_matrix_facts)
+from sympy.calculus.accumulationbounds import AccumBounds
+from sympy.core import Add, I, Mul, Rational, S, Symbol, Wild, pi
+from sympy.functions import Abs, acos, sin, sqrt
 from sympy.logic.boolalg import Not
 from sympy.matrices import Matrix, MatrixBase, eye, zeros
 from sympy.matrices.expressions import (Determinant, DiagMatrix,
@@ -26,9 +30,11 @@ half = Rational(1, 2)
 NUMBERS = [S(n) for n in (0, 1, -1, 2, -2, 3, 4)] + [
     half, -half, Rational(1, 3), sqrt(2), -sqrt(2), sqrt(2)/2, pi,
     I, -I, 2*I, I/2, 1 + I, sqrt(2)*I, I*pi, I*pi/2, I*pi/4, 2*I*pi]
-INFINITE = [S.Infinity, S.NegativeInfinity, S.ComplexInfinity]
+NONCOMMUTATIVE = Symbol('d', commutative=False)
+OTHERS = [S.Infinity, S.NegativeInfinity, S.ComplexInfinity, NONCOMMUTATIVE]
+NUMBERS += OTHERS
 FEW_NUMBERS = [S(n) for n in (0, 1, -1, 2, 4)] + [
-    half, sqrt(2), -sqrt(2), pi, I, -2*I, 1 + I]
+    half, sqrt(2), -sqrt(2), pi, I, -2*I, 1 + I] + OTHERS
 MATRICES = [
     eye(2), -eye(2), zeros(2, 2), Matrix([[2, 0], [0, 3]]),
     Matrix([[2, 1], [1, 2]]), Matrix([[0, 1], [1, 0]]),
@@ -53,11 +59,11 @@ SCALARS = [S(n) for n in (0, 1, -1, 2)] + [half, I, 1 + I]
 DIMENSIONS = [S(n) for n in (0, 1, 2, 3)]
 INDICES = [S(0), S(1)]
 
-# Rules with these predicates are also checked for infinite arguments.
-ABOUT_INFINITY = {
-    Q.finite, Q.infinite, Q.positive_infinite, Q.negative_infinite,
-    Q.extended_positive, Q.extended_negative, Q.extended_nonzero,
-    Q.extended_nonnegative, Q.extended_nonpositive}
+NUMBER_FACTS, _ = number_and_matrix_facts()
+#: The predicates which only a commutative object can have
+COMMUTATIVE_ONLY = {
+    p for p, bit in NUMBER_FACTS.bits.items()
+    if NUMBER_FACTS.closure(bit, 0)[0] & NUMBER_FACTS.bits[Q.commutative]}
 
 MATRIX_PROPERTIES = {
     'symmetric': lambda m: m == m.T,
@@ -110,6 +116,8 @@ def truth(pred, value):
         return bool(MATRIX_PROPERTIES[pred.name](value))
     if pred.name.endswith('_elements'):
         return truth(getattr(Q, pred.name[:-len('_elements')]), value)
+    if value.is_commutative is False:
+        return False if pred in COMMUTATIVE_ONLY else None
     if pred == Q.positive_infinite:
         return value is S.Infinity
     if pred == Q.negative_infinite:
@@ -120,7 +128,8 @@ def truth(pred, value):
         return value.is_zero or value.is_imaginary
     known = getattr(value, 'is_' + pred.name)
     if known is None and pred in (Q.real, Q.imaginary) and value.is_number:
-        if all(abs(part.evalf(15)) > 10**-6 for part in value.as_real_imag()):
+        parts = [abs(part.evalf(15)) for part in value.as_real_imag()]
+        if all(p.is_comparable and p > 10**-6 for p in parts):
             return False
     return known
 
@@ -155,22 +164,13 @@ def choices(rule, pattern, loop):
     """The wildcards of the rule, and what to put in for them."""
     used = [literal(p) for p in (rule.head, *rule.body) if not isinstance(p, Count)]
     used = [(p.function, wanted) for p, wanted in used]
-    for p in rule.body:
-        if isinstance(p, Count):
-            for props in (p.each, p.others):
-                if props is not None:
-                    used += map(literal, props if isinstance(props, tuple) else (props,))
-    about_infinity = any(p in ABOUT_INFINITY or (p, wanted) == (Q.complex, False)
-                         for p, wanted in used)
-    infinite = INFINITE if about_infinity else []
     if pattern.is_Matrix or pattern.has(MatrixSymbol):
         infinite_matrix = [INFINITE_MATRIX] if (Q.complex_elements, False) in used else []
         return matrix_choices(pattern, loop, infinite_matrix)
     if loop:
-        return (), [*product(FEW_NUMBERS + infinite, repeat=2),
-                    *product(FEW_NUMBERS + infinite, repeat=3)]
+        return (), [*product(FEW_NUMBERS, repeat=2), *product(FEW_NUMBERS, repeat=3)]
     wilds = sorted(pattern.atoms(Wild), key=str)
-    return wilds, product(*[NUMBERS + infinite for w in wilds])
+    return wilds, product(*[NUMBERS for w in wilds])
 
 
 def matrix_choices(pattern, loop, infinite_matrix):
@@ -207,10 +207,7 @@ def counterexamples(rule):
             return evaluate(expr, args if loop and expr == pattern else None, replace)
 
         value = put_in(pattern)
-        if value is None or value is S.NaN:
-            continue
-        if value is S.ComplexInfinity and head.function in (Q.complex, Q.algebraic):
-            # 1/0 and log(0) are not values which could have these.
+        if value is None or not is_value(value):
             continue
         if not all(premise_holds(p, args, put_in) for p in rule.body):
             continue
@@ -220,6 +217,11 @@ def counterexamples(rule):
         elif answer is not None:
             wrong.append((args, value))
     return wrong, right
+
+
+def is_value(value):
+    """``nan`` and the limits of oscillating functions are not values."""
+    return isinstance(value, MatrixBase) or not value.has(S.NaN, AccumBounds)
 
 
 def evaluate(expr, args, replace):
@@ -285,6 +287,10 @@ def test_false_rules_are_found():
             Rule(Q.positive(acos(x)), Q.nonpositive(x - 1), Q.nonnegative(x + 1)),
             Rule(Q.imaginary(Mul(*xs)), Odd(Q.imaginary, xs, others=Q.real)),
             Rule(Q.finite(Add(*xs)), All(Q.extended_real, xs)),
+            Rule(Q.complex(1/x), Q.complex(x)),
+            Rule(Q.positive(Abs(x)), ~Q.zero(x)),
+            Rule(Q.finite(sin(x))),
+            Rule(Q.finite(1/x), ~Q.finite(x)),
             Rule(Q.symmetric(MatMul(*Xs)), All(Q.symmetric, Xs)),
             Rule(Q.positive_definite(MatMul(*Xs)), All(Q.positive_definite, Xs)),
             Rule(Q.fullrank(MatMul(*Xs)), All(Q.fullrank, Xs)),
