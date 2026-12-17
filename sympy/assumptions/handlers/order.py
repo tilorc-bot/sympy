@@ -11,7 +11,6 @@ from sympy.core import Add, Basic, Mul, Pow, S
 from sympy.core.logic import fuzzy_or
 from sympy.core.numbers import NaN
 from sympy.functions import acos, acot
-from sympy.matrices.expressions.matexpr import MatrixElement
 
 from ..predicates.order import (NegativePredicate, NonNegativePredicate,
     NonZeroPredicate, ZeroPredicate, NonPositivePredicate, PositivePredicate,
@@ -92,12 +91,6 @@ def _(expr, assumptions):
 def _(expr, assumptions):
     if expr.is_number:
         return _PositivePredicate_number(expr, assumptions)
-
-@PositivePredicate.register(MatrixElement)
-def _(expr, assumptions):
-    if (expr.i == expr.j
-            and _ask_recursive(Q.positive_definite(expr.parent), assumptions)):
-        return True
 
 @PositivePredicate.register(acos)
 def _(expr, assumptions):

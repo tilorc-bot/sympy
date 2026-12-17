@@ -6,7 +6,7 @@ from sympy.core import (Add, Mul, Pow, Number, NumberSymbol, Symbol)
 from sympy.core.numbers import ImaginaryUnit
 from sympy.functions.elementary.complexes import Abs
 from sympy.logic.boolalg import (Equivalent, And, Or, Implies)
-from sympy.matrices.expressions import MatMul
+from sympy.matrices.expressions import MatMul, MatrixExpr
 
 # APIs here may be subject to change
 
@@ -289,6 +289,16 @@ def _(expr):
     allargs_square = allargs(x, Q.square(x), expr)
     allargs_invertible = allargs(x, Q.invertible(x), expr)
     return Implies(allargs_square, Equivalent(Q.invertible(expr), allargs_invertible))
+
+
+@class_fact_registry.multiregister(MatrixExpr)
+def _(expr):
+    rows, cols = expr.shape
+    if rows == cols:
+        return [Q.square(expr)]
+    if (rows - cols).is_zero is False:
+        return [~Q.square(expr)]
+    return []
 
 
 ### Pow ###
