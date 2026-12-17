@@ -12,6 +12,7 @@ from sympy.assumptions.ask_generated import (get_all_known_facts,
 from sympy.concrete.summations import Sum
 from sympy.core.add import Add
 from sympy.core.expr import Expr
+from sympy.core.function import Function
 from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Integer, Rational, oo, zoo, pi)
 from sympy.core.singleton import S
@@ -2876,3 +2877,12 @@ def test_imaginary_times_real_factors():
         assert _ask_recursive(Q.real(u), Q.zero(v[0])) is True
         assert ask(Q.real(u), Q.zero(v[0])) is True
     assert _ask_recursive(Q.real(Mul(I, I, *v))) is True
+
+
+def test_arguments_known_by_their_legacy_assumptions():
+    s = Symbol('s', real=True)
+    f = Function('f', real=True)
+    for a in (floor(s), f(s)):
+        assert _ask_recursive(Q.finite(a)) is True
+        assert _ask_recursive(Q.complex(exp(a))) is True
+        assert _ask_recursive(Q.finite(sin(a))) is True
