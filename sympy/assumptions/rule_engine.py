@@ -423,7 +423,8 @@ class MatrixProver(Prover):
 
     def evaluate(self, bit, facts):
         rows, cols = facts.expr.shape
-        self.learn(facts, SQUARE, rows == cols)
+        self.learn(facts, SQUARE,
+                   rows == cols or S(rows - cols).expand().is_zero is True)
 
 
 class Query:

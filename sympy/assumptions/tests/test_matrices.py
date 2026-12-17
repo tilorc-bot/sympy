@@ -435,3 +435,15 @@ def test_explicit_matrices_with_symbols():
     assert _ask_recursive(Q.invertible(Matrix([[x]])), Q.zero(x)) is False
     assert _ask_recursive(Q.invertible(Matrix([[x, 0], [0, 1]])), Q.positive(x)) is True
     assert _ask_recursive(Q.invertible(Matrix([[1, 2], [2, 4]]))) is False
+
+
+def test_dimensions_which_are_equal_but_written_differently():
+    n = Symbol('n', integer=True, positive=True)
+    H = MatrixSymbol('H', (n + 1)**2, n**2 + 2*n + 1)
+    for e in (H, H.T, H*H):
+        assert ask(Q.singular(e)) is not True
+        assert ask(Q.diagonal(e)) is not False
+    assert ask(Q.diagonal(ZeroMatrix(*H.shape))) is not False
+    W = MatrixSymbol('W', n, n + 1)
+    assert ask(Q.square(W)) is False
+    assert ask(Q.singular(W)) is True
