@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
+from sympy.assumptions.handlers.common import _evaluable
 from sympy.core import Add, Basic, Mul, Pow, S
 from sympy.core.logic import fuzzy_or
 from sympy.core.numbers import NaN
@@ -48,12 +49,12 @@ def _NegativePredicate_number(expr, assumptions):
 
 @NegativePredicate.register(Basic)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _NegativePredicate_number(expr, assumptions)
 
 @NegativePredicate.register_many(Add, Mul, Pow)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _NegativePredicate_number(expr, assumptions)
 
 
@@ -63,7 +64,7 @@ def _(expr, assumptions):
 def _(expr, assumptions):
     if _ask_recursive(Q.real(expr), assumptions) is False:
         return False
-    if expr.is_number:
+    if _evaluable(expr):
         # if there are no symbols just evalf
         i = expr.evalf(2)
         def nonz(i):
@@ -88,10 +89,10 @@ def _PositivePredicate_number(expr, assumptions):
 
 @PositivePredicate.register(Basic)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _PositivePredicate_number(expr, assumptions)
 
 @PositivePredicate.register_many(Add, Mul, Pow)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _PositivePredicate_number(expr, assumptions)

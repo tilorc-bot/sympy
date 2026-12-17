@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
+from sympy.assumptions.handlers.common import _evaluable
 from sympy.core import Add, Mul, Pow, S
 from sympy.core.numbers import AlgebraicNumber, I, pi
 from sympy.core.logic import fuzzy_bool
@@ -42,7 +43,7 @@ def _IntegerPredicate_number(expr, assumptions):
 
 @IntegerPredicate.register_many(Add, Pow)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _IntegerPredicate_number(expr, assumptions)
 
 @IntegerPredicate.register(Mul)
@@ -51,7 +52,7 @@ def _(expr, assumptions):
     * Even/2 -> Integer
     * Odd/2  -> !Integer
     """
-    if expr.is_number:
+    if _evaluable(expr):
         return _IntegerPredicate_number(expr, assumptions)
     if expr.args[0].is_Rational and expr.args[0].q == 2:
         return _ask_recursive(Q.even(2*expr), assumptions)
@@ -61,7 +62,7 @@ def _(expr, assumptions):
 
 @RationalPredicate.register_many(Add, Mul)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         if expr.as_real_imag()[1]:
             return False
 
@@ -79,7 +80,7 @@ def _RealPredicate_number(expr, assumptions):
 
 @RealPredicate.register_many(Add, Mul)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _RealPredicate_number(expr, assumptions)
 
 def _is_exp(expr):
@@ -101,7 +102,7 @@ def _(expr, assumptions):
     * Integer**itself -> Real
     * b**Imaginary    -> Real if log(b) is imaginary
     """
-    if expr.is_number:
+    if _evaluable(expr):
         return _RealPredicate_number(expr, assumptions)
     if _integer_self_power(expr, assumptions):
         return True
@@ -205,7 +206,7 @@ def _Imaginary_number(expr, assumptions):
 
 @ImaginaryPredicate.register_many(Add, Mul)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _Imaginary_number(expr, assumptions)
 
 @ImaginaryPredicate.register(Pow)
@@ -213,7 +214,7 @@ def _(expr, assumptions):
     """
     * b**Imaginary -> !Imaginary if log(b) is imaginary
     """
-    if expr.is_number:
+    if _evaluable(expr):
         return _Imaginary_number(expr, assumptions)
 
     if _is_exp(expr.base):

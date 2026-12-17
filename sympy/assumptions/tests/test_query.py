@@ -2850,3 +2850,13 @@ def test_subclasses_of_symbol():
     for pred in (Q.finite, Q.positive, Q.extended_positive, Q.hermitian):
         assert _ask_recursive(pred(r)) is True
     assert _ask_recursive(Q.infinite(r)) is False
+
+
+def test_numbers_with_an_infinity_are_not_evaluated():
+    assert _ask_recursive(Q.positive(factorial(oo, evaluate=False))) is None
+    assert _ask_recursive(Q.positive(exp(-oo, evaluate=False))) is None
+    assert _ask_recursive(Q.even(Abs(oo, evaluate=False))) is None
+    v = exp(Abs(oo, evaluate=False))
+    for pred in (Q.real, Q.hermitian, Q.nonzero, Q.nonnegative):
+        assert _ask_recursive(pred(v)) is None
+    assert _ask_recursive(Q.positive(pi - 3)) is True

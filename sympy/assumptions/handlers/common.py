@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
-from sympy.core import Basic
+from sympy.core import Basic, S
 from sympy.core.logic import _fuzzy_group
 
 from ..predicates.common import CommutativePredicate, IsTruePredicate
@@ -27,6 +27,17 @@ def _(expr, assumptions):
 
 
 #### Helper methods
+
+def _evaluable(expr):
+    """
+    Whether the expression is a number which can be evaluated numerically. A
+    number with an infinity or nan in it cannot: evaluation does not tell
+    infinities apart, and raises for some of them.
+    """
+    return expr.is_number and not expr.has(
+        S.Infinity, S.NegativeInfinity, S.ComplexInfinity, S.NaN)
+
+
 def test_closed_group(expr, assumptions, key):
     """
     Test for membership in a group with respect

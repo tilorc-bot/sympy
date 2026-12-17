@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
+from sympy.assumptions.handlers.common import _evaluable
 from sympy.core import Add, Basic, Float, Mul, Pow
 from sympy.core.numbers import NaN, int_valued
 from sympy.ntheory import isprime
@@ -37,12 +38,12 @@ def _PrimePredicate_number(expr, assumptions):
 
 @PrimePredicate.register(Basic)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _PrimePredicate_number(expr, assumptions)
 
 @PrimePredicate.register_many(Mul, Pow)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _PrimePredicate_number(expr, assumptions)
 
 @PrimePredicate.register(NaN)
@@ -68,12 +69,12 @@ def _EvenPredicate_number(expr, assumptions):
 
 @EvenPredicate.register(Basic)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _EvenPredicate_number(expr, assumptions)
 
 @EvenPredicate.register_many(Add, Pow)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _EvenPredicate_number(expr, assumptions)
 
 @EvenPredicate.register(NaN)
@@ -85,7 +86,7 @@ def _(expr, assumptions):
     """
     Integer * Integer -> Even if Integer + Integer = Odd
     """
-    if expr.is_number:
+    if _evaluable(expr):
         return _EvenPredicate_number(expr, assumptions)
     if not all(_ask_recursive(Q.integer(arg), assumptions) for arg in expr.args):
         return None
