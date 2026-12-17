@@ -30,6 +30,8 @@ from sympy.core.assumptions import _generate_assumption_rules
 from sympy.assumptions.cnf import CNF, Literal
 from sympy.assumptions.facts import (get_known_facts,
     generate_known_facts_dict, get_known_facts_keys, get_matrix_facts, get_number_facts)
+from sympy.assumptions import matrix_rules, number_rules
+from sympy.assumptions.rule_compiler import matrix_rules_source, number_rules_source
 from sympy.core import Symbol
 from textwrap import dedent, wrap
 
@@ -136,6 +138,12 @@ def generate_code():
 
 code = generate_code()
 Path('sympy/assumptions/ask_generated.py').write_text(code, encoding='utf-8')
+
+Path('sympy/assumptions/number_rules_generated.py').write_text(
+    number_rules_source(number_rules.rules), encoding='utf-8')
+Path('sympy/assumptions/matrix_rules_generated.py').write_text(
+    matrix_rules_source(matrix_rules.rules, matrix_rules.scalar_rules),
+    encoding='utf-8')
 
 representation = _generate_assumption_rules()._to_python()
 code_string = dedent('''\

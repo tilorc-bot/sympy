@@ -641,8 +641,8 @@ def _ask_single_fact(key, local_facts):
 
 def _ask_recursive(proposition, assumptions=True):
     """
-    Answers query by relying only on the rules of ``sympy.assumptions.rules``
-    and recursive handlers, avoiding expensive SAT solver queries.
+    Answers query by relying only on the rules of ``number_rules`` and
+    ``matrix_rules`` and recursive handlers, avoiding expensive SAT solver queries.
     """
     from sympy.assumptions.rule_engine import prove
     return prove(proposition, assumptions)

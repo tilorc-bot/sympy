@@ -2,7 +2,7 @@
 This module contains query handlers responsible for Matrices queries:
 Square, Symmetric, Invertible etc.
 
-Most of what is known about these is in ``sympy.assumptions.rules``.
+Most of what is known about these is in ``sympy.assumptions.matrix_rules``.
 """
 from __future__ import annotations
 

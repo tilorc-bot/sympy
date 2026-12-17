@@ -169,9 +169,9 @@ class AppliedPredicate(Boolean):
         return set()
 
 
-# What ``rule_engine`` has collected for each class of expressions. It is emptied
-# when a handler is registered.
-steps_cache: dict[type, dict] = {}
+# What ``rule_engine`` has collected for each class of expressions, for numbers
+# and for matrices. It is emptied when a handler is registered.
+steps_cache: dict[tuple, dict] = {}
 
 
 class PredicateMeta(type):
@@ -241,7 +241,7 @@ class Predicate(Boolean, metaclass=PredicateMeta):
     function ``ask``.
 
     Evaluation of predicate is done by the rules in
-    ``sympy.assumptions.rules`` and by multiple dispatching. You can
+    ``sympy.assumptions.number_rules`` and ``matrix_rules`` and by multiple dispatching. You can
     register new handler to the predicate to support new types.
 
     Every predicate in SymPy can be accessed via the property of ``Q``.
@@ -350,7 +350,7 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         """
         Evaluate ``self(*args)`` under the given assumptions.
 
-        This uses only the rules of ``sympy.assumptions.rules`` and the
+        This uses only the rules of ``number_rules`` and ``matrix_rules`` and the
         registered handlers, not logical inference.
         """
         from sympy.assumptions.rule_engine import prove

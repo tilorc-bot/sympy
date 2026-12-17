@@ -1,7 +1,7 @@
 """
 Handlers for keys related to number theory: prime, even, odd, etc.
 
-Most of what is known about these is in ``sympy.assumptions.rules``.
+Most of what is known about these is in ``sympy.assumptions.number_rules``.
 """
 from __future__ import annotations
 

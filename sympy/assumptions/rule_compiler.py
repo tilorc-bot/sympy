@@ -1,7 +1,13 @@
 """
-The language in which the rules of ``sympy.assumptions.rules`` are written, and
-the compiler which turns them into the tables of
-``sympy.assumptions.rules_generated``.
+The language in which ``sympy.assumptions.number_rules`` and
+``sympy.assumptions.matrix_rules`` are written, and the compiler which turns
+them into the tables of ``number_rules_generated`` and
+``matrix_rules_generated``.
+
+Predicates of numbers and of matrices are separate: each kind has its own facts,
+its own bits and its own file. Rules about numbers do not mention matrices.
+Rules about matrices can have premises about numbers, such as the exponent of a
+power.
 
 A rule is a head and the premises from which it follows, as in Prolog:
 
@@ -32,9 +38,12 @@ runs when a query is answered. The compiler does the following.
 """
 from __future__ import annotations
 
+import re
 from collections import defaultdict
+from textwrap import wrap
 
 from sympy.assumptions.ask import Q
+from sympy.assumptions.assume import AppliedPredicate
 from sympy.assumptions.cnf import CNF
 from sympy.assumptions.facts import (get_known_facts_keys, get_matrix_facts,
     get_number_facts)
@@ -137,64 +146,47 @@ def Iff(head, premise):
 
 class Facts:
     """
-    The consequences of the facts between predicates, found by going through
-    all of the ways in which an object can have or not have each of them.
+    The consequences of the facts between predicates of one kind, found by
+    going through all of the ways in which an object can have or not have each
+    of them.
     """
 
-    def __init__(self):
-        keys = [p for p in get_known_facts_keys() if p != Q.is_true]
-        x = Symbol('x')
-        groups = []
-        for fact in (get_number_facts(x), get_matrix_facts(x)):
-            clauses = [[(lit.arg.function, not lit.is_Not) for lit in clause]
-                       for clause in CNF.to_CNF(fact).clauses]
-            used = {p for clause in clauses for p, _ in clause}
-            groups.append((clauses, [p for p in keys if p in used]))
-        grouped = [p for _, preds in groups for p in preds]
-        grouped += [p for p in keys if p not in grouped]
-        self.predicates = tuple(grouped)
-        self.bits = {p: 1 << i for i, p in enumerate(grouped)}
-        self.groups = []
-        for clauses, preds in groups:
-            mask = sum(self.bits[p] for p in preds)
-            masks = []
-            for clause in clauses:
-                pos = sum(self.bits[p] for p, value in clause if value)
-                neg = sum(self.bits[p] for p, value in clause if not value)
-                masks.append((pos, neg))
-            self.groups.append((mask, self._models(masks, preds)))
+    def __init__(self, fact, predicates):
+        clauses = [[(lit.arg.function, not lit.is_Not) for lit in clause]
+                   for clause in CNF.to_CNF(fact).clauses]
+        self.predicates = predicates
+        self.bits = {p: 1 << i for i, p in enumerate(self.predicates)}
+        self.names = {bit: p.name.upper() for p, bit in self.bits.items()}
+        self.mask = sum(self.bits.values())
+        self.models = self._models(
+            [tuple(sum(self.bits[p] for p, value in clause if value is sign)
+                   for sign in (True, False)) for clause in clauses])
 
-    def _models(self, clauses, preds):
+    def _models(self, clauses):
         models = []
+        bits = list(self.bits.values())
         def search(i, true, false):
             for pos, neg in clauses:
                 if pos & false == pos and neg & true == neg:
                     return
-            if i == len(preds):
+            if i == len(bits):
                 models.append(true)
                 return
-            bit = self.bits[preds[i]]
-            search(i + 1, true | bit, false)
-            search(i + 1, true, false | bit)
+            search(i + 1, true | bits[i], false)
+            search(i + 1, true, false | bits[i])
         search(0, 0, 0)
         return models
 
     def closure(self, true, false):
         """All that follows from the given predicates being true and false."""
-        for mask, models in self.groups:
-            if not (true | false) & mask:
-                continue
-            all_true, any_true = mask, 0
-            t, f = true & mask, false & mask
-            for m in models:
-                if m & t == t and not m & f:
-                    all_true &= m
-                    any_true |= m
-            if all_true & ~any_true:
-                raise ValueError('the facts contradict each other')
-            true |= all_true
-            false |= mask & ~any_true
-        return true, false
+        all_true, any_true = self.mask, 0
+        for m in self.models:
+            if m & true == true and not m & false:
+                all_true &= m
+                any_true |= m
+        if all_true & ~any_true:
+            raise ValueError('the facts contradict each other')
+        return all_true, self.mask & ~any_true
 
     def literals(self, true, false):
         for bit in self.bits.values():
@@ -219,20 +211,18 @@ class Facts:
         decide it while neither of the two does.
         """
         ret = defaultdict(list)
-        for mask, _ in self.groups:
-            literals = [(bit, v) for bit in self.bits.values() if bit & mask
-                        for v in (True, False)]
-            single = {lit: self.closure(*self._masks([lit])) for lit in literals}
-            for i, a in enumerate(literals):
-                for b in literals[i + 1:]:
-                    if a[0] == b[0] or single[a][b[1]] & b[0]:
-                        continue
-                    t, f = self._masks([a, b])
-                    ct, cf = self.closure(t, f)
-                    new_t = ct & ~(single[a][0] | single[b][0])
-                    new_f = cf & ~(single[a][1] | single[b][1])
-                    for bit, value in self.literals(new_t, new_f):
-                        ret[bit].append((t, f, value, single[a], single[b]))
+        literals = [(bit, v) for bit in self.bits.values() for v in (True, False)]
+        single = {lit: self.closure(*self._masks([lit])) for lit in literals}
+        for i, a in enumerate(literals):
+            for b in literals[i + 1:]:
+                if a[0] == b[0] or single[a][b[1]] & b[0]:
+                    continue
+                t, f = self._masks([a, b])
+                ct, cf = self.closure(t, f)
+                new_t = ct & ~(single[a][0] | single[b][0])
+                new_f = cf & ~(single[a][1] | single[b][1])
+                for bit, value in self.literals(new_t, new_f):
+                    ret[bit].append((t, f, value, single[a], single[b]))
         return {bit: self._weakest(found) for bit, found in ret.items()}
 
     @staticmethod
@@ -259,9 +249,14 @@ class Facts:
 
 
 class Compiler:
+    """
+    Compiles the rules for predicates of one kind. Premises can also be about
+    predicates of the ``other`` kind.
+    """
 
-    def __init__(self, rules):
-        self.facts = Facts()
+    def __init__(self, rules, facts, other=None):
+        self.facts = facts
+        self.other = other
         self.bits = self.facts.bits
         self.terms = []
         self.constants = []
@@ -271,21 +266,23 @@ class Compiler:
         for rule in rules:
             cls, key, conclusion, declared = self.compile_rule(rule)
             self.declared[cls] |= declared
-            counted = key[2]
+            premises, equalities, across, counted = key
             if counted is None:
                 merged[cls, key, conclusion] = [conclusion]
                 continue
             each, others, counts = counted
             outcomes = merged.setdefault(
-                (cls, (key[0], key[1], (each, others)), None), [(0, 0)]*4)
+                (cls, (premises, equalities, across, (each, others)), None),
+                [(0, 0)]*4)
             for n in counts:
                 t, f = outcomes[n]
                 outcomes[n] = self.facts.closure(
                     t | conclusion[0], f | conclusion[1])
-        for (cls, (premises, equalities, counted), _), outcomes in merged.items():
+        for (cls, key, _), outcomes in merged.items():
+            premises, equalities, across, counted = key
             if counted is None:
-                t, f = outcomes[0]
-                node = ('WHEN', premises, equalities, t, f)
+                node = ('ACROSS' if across else 'WHEN', premises, equalities,
+                        outcomes[0], across)
             else:
                 node = ('COUNT', *counted, premises,
                         self.stop(counted[1], outcomes), tuple(outcomes))
@@ -317,7 +314,7 @@ class Compiler:
         for t, f in outcomes:
             true |= t
             false |= f
-        if node[:3] == ('WHEN', (), ()):
+        if node[0] == 'WHEN' and not node[1] and not node[2]:
             own = -1
         elif cls is object:
             own = self.declared[object]
@@ -329,7 +326,7 @@ class Compiler:
 
     @staticmethod
     def cost(node):
-        premises = node[1] if node[0] == 'WHEN' else node[3]
+        premises = node[3] if node[0] == 'COUNT' else node[1]
         return (any(p[0] < SELF for p in premises), node[0] == 'COUNT')
 
     def literal(self, prop):
@@ -351,6 +348,7 @@ class Compiler:
         index[pattern] = SELF
 
         wanted = defaultdict(lambda: [0, 0])
+        across = defaultdict(lambda: [0, 0])
         equalities = []
         counted = None
         for premise in rule.body:
@@ -368,7 +366,14 @@ class Compiler:
                 continue
             arg = lit.arguments[0]
             where = index[arg] if arg in index else self.term(arg, index)
-            wanted[where][0 if positive else 1] |= self.bits[lit.function]
+            if lit.function in self.bits:
+                wanted[where][0 if positive else 1] |= self.bits[lit.function]
+            elif self.other is not None:
+                across[where][0 if positive else 1] |= self.other.bits[lit.function]
+            else:
+                raise ValueError(f'a predicate of another kind in {rule}')
+        if counted is not None and (equalities or across):
+            raise ValueError(f'a loop with other kinds of premises in {rule}')
 
         if cls is object:
             all_finite = True
@@ -379,14 +384,16 @@ class Compiler:
             all_finite = self.finite(others) and (
                 counts == (0,) or self.finite(each))
 
-        premises = tuple((where,) + self.goal_masks(t, f)
+        premises = tuple((where,) + goal_masks(self.facts, t, f)
                          for where, (t, f) in wanted.items())
+        across = tuple((where,) + goal_masks(self.other, t, f)
+                       for where, (t, f) in across.items())
         bit = self.bits[head.function]
         conclusion = self.facts.closure(*((bit, 0) if value else (0, bit)))
         if not all_finite and head.function.name not in FINITENESS:
-            drop = sum(self.bits[getattr(Q, name)] for name in FINITENESS)
+            drop = sum(bit for p, bit in self.bits.items() if p.name in FINITENESS)
             conclusion = conclusion[0] & ~drop, conclusion[1] & ~drop
-        return cls, (premises, tuple(equalities), counted), conclusion, bit
+        return cls, (premises, tuple(equalities), across, counted), conclusion, bit
 
     def finite(self, masks):
         return bool(masks) and bool(
@@ -402,11 +409,7 @@ class Compiler:
                 t |= self.bits[p]
             else:
                 f |= self.bits[p]
-        return self.goal_masks(t, f)
-
-    def goal_masks(self, true, false):
-        t, f = self.facts.reduce(true, false)
-        return t, f, tuple(self.facts.literals(t, f))
+        return goal_masks(self.facts, t, f)
 
     def constant(self, value):
         if value not in self.constants:
@@ -426,101 +429,178 @@ class Compiler:
             self.terms.append(ret)
         return SELF - 1 - self.terms.index(ret)
 
-    def to_python(self):
-        """The source of ``rules_generated.py``."""
-        names = {bit: p.name.upper() for p, bit in self.bits.items()}
-        classes = set()
 
-        def mask(m):
-            return '|'.join(names[b] for b in self.bits.values() if m & b) or '0'
+def goal_masks(facts, true, false):
+    t, f = facts.reduce(true, false)
+    return t, f, tuple(facts.literals(t, f))
 
-        def goals(gs):
-            return '(' + ''.join(f'({names[b]}, {v}), ' for b, v in gs) + ')'
 
-        def masks(m):
-            return 'None' if m is None else f'({mask(m[0])}, {mask(m[1])}, {goals(m[2])})'
+HEADER = '''"""
+Do NOT manually edit this file.
+Instead, edit ./sympy/assumptions/{source}.py and run ./bin/ask_update.py.
+"""
+from sympy.assumptions.ask import Q
+'''
 
-        def premises(ps):
-            return '(' + ''.join(
-                f'({p[0]}, {mask(p[1])}, {mask(p[2])}, {goals(p[3])}), '
-                for p in ps) + ')'
 
-        def conclusion(t, f):
-            key = (t, f)
-            if key not in conclusions:
-                conclusions[key] = f'C{len(conclusions)}'
-            return conclusions[key]
+class Writer:
+    """Writes the source of a generated file."""
 
-        def node(n):
-            if n[0] == 'WHEN':
-                return (f'(WHEN, {premises(n[1])}, {n[2]}, '
-                        f'{conclusion(n[3], n[4])})')
-            outcomes = ', '.join(conclusion(t, f) for t, f in n[5])
-            return (f'(COUNT, {masks(n[1])}, {masks(n[2])}, {premises(n[3])}, '
-                    f'{n[4]}, ({outcomes}))')
+    def __init__(self):
+        self.classes = set()
+        self.conclusions = {}
+        self.nodes = {}
 
-        def template(t):
-            if isinstance(t, tuple):
-                classes.add(t[0])
-                return '(' + ', '.join([t[0].__name__] + [template(a) for a in t[1:]]) + ')'
-            return str(t) if isinstance(t, int) else f'sympify({str(t)!r})'
+    def mask(self, facts, m):
+        return '|'.join(n for b, n in facts.names.items() if m & b) or '0'
 
-        conclusions = {}
-        nodes = {}
-        table = []
-        for cls in sorted(self.table, key=lambda c: c.__name__):
-            classes.add(cls)
-            table.append(f'    {cls.__name__}: {{')
-            for bit, entries in self.table[cls].items():
-                table.append(f'        {names[bit]}: (')
-                for n in entries:
-                    text = node(n)
-                    name = nodes.setdefault(text, f'R{len(nodes)}')
-                    table.append(f'            {name},')
-                table.append('        ),')
-            table.append('    },')
+    def condition(self, facts, true, false, goals):
+        goals = ''.join(f'({facts.names[b]}, {v}), ' for b, v in goals)
+        return f'{self.mask(facts, true)}, {self.mask(facts, false)}, ({goals})'
 
-        terms = ''.join(f'    {template(t)},\n' for t in self.terms)
-        constants = ''.join(f'    sympify({str(c)!r}),\n' for c in self.constants)
-        one = [(b, v) for b in self.bits.values() for v in (True, False)]
-        implied = {v: ''.join(
-            '    {}: ({}, {}),\n'.format(names[b], *map(mask, self.facts.closure(
-                *((b, 0) if v else (0, b)))))
-            for b, w in one if w is v) for v in (True, False)}
-        deduced = []
-        for bit, found in self.facts.deductions().items():
-            deduced.append(f'    {names[bit]}: (')
-            deduced += [f'        ({mask(t)}, {mask(f)}, {v}),' for t, f, v in found]
-            deduced.append('    ),')
-        declared = ''.join(f'    {c.__name__}: {mask(self.declared[c])},\n'
-                           for c in sorted(self.declared, key=lambda c: c.__name__))
-        imports = defaultdict(list)
-        for c in classes - {object}:
-            imports[c.__module__].append(c.__name__)
-        lines = [
-            '"""',
-            'Do NOT manually edit this file.',
-            'Instead, edit ./sympy/assumptions/rules.py and run ./bin/ask_update.py.',
-            '"""',
-            'from sympy.assumptions.ask import Q',
-            'from sympy.core.sympify import sympify',
-        ]
-        lines += [f'from {m} import {", ".join(sorted(ns))}'
-                  for m, ns in sorted(imports.items())]
-        lines += ['', '']
-        lines += [f'{names[b]} = 1 << {i}' for i, b in enumerate(self.bits.values())]
-        lines += ['', 'PREDICATES = (']
-        lines += [f'    Q.{p.name},' for p in self.bits]
-        lines += [')', '', 'WHEN, COUNT = 0, 1', '',
-                  'IMPLIED_BY_TRUE = {', implied[True] + '}', '',
-                  'IMPLIED_BY_FALSE = {', implied[False] + '}', '',
-                  'DEDUCED = {', *deduced, '}', '',
-                  'TERMS = (', terms + ')', '',
-                  'CONSTANTS = (', constants + ')', '',
-                  'DECLARED = {', declared + '}', '']
-        lines += [f'{name} = ({mask(t)}, {mask(f)})'
-                  for (t, f), name in conclusions.items()]
+    def premises(self, facts, premises):
+        return '(' + ''.join(f'({p[0]}, {self.condition(facts, *p[1:])}), '
+                             for p in premises) + ')'
+
+    def conclusion(self, facts, masks):
+        text = '({}, {})'.format(*(self.mask(facts, m) for m in masks))
+        return self.conclusions.setdefault(text, f'C{len(self.conclusions)}')
+
+    def node(self, compiler, node):
+        facts = compiler.facts
+        if node[0] == 'COUNT':
+            _, each, others, premises, stop, outcomes = node
+            each, others = ('None' if p is None else f'({self.condition(facts, *p)})'
+                            for p in (each, others))
+            outcomes = ', '.join(self.conclusion(facts, o) for o in outcomes)
+            text = (f'(COUNT, {each}, {others}, '
+                    f'{self.premises(facts, premises)}, {stop}, ({outcomes}))')
+        else:
+            kind, premises, equalities, conclusion, across = node
+            text = (f'({kind}, {self.premises(facts, premises)}, {equalities}, '
+                    f'{self.conclusion(facts, conclusion)}')
+            if across:
+                text += f', {self.premises(compiler.other, across)}'
+            text += ')'
+        return self.nodes.setdefault(text, f'R{len(self.nodes)}')
+
+    def template(self, t):
+        if isinstance(t, tuple):
+            self.classes.add(t[0])
+            return f'({", ".join([t[0].__name__] + [self.template(a) for a in t[1:]])})'
+        return str(t) if isinstance(t, int) else f'sympify({str(t)!r})'
+
+    def block(self, name, entries):
+        """A dictionary or tuple with one entry on each line."""
+        opening, closing = '{}' if isinstance(entries, dict) else '()'
+        if isinstance(entries, dict):
+            entries = [f'{key}: {value}' for key, value in entries.items()]
+        lines = [line for entry in entries for line in wrap(
+            f'{entry},', width=100, initial_indent='    ',
+            subsequent_indent=' '*8, break_long_words=False)]
+        return '\n'.join([f'{name} = {opening}', *lines, closing, ''])
+
+    def facts(self, facts):
+        """The predicates and the facts between them."""
+        bits = facts.bits.values()
+        ret = ['']
+        ret += [f'{facts.names[b]} = 1 << {i}' for i, b in enumerate(bits)]
+        ret += ['', self.block('PREDICATES', [f'Q.{p.name}' for p in facts.bits])]
+        for name, value in (('IMPLIED_BY_TRUE', True), ('IMPLIED_BY_FALSE', False)):
+            ret.append(self.block(name, {
+                facts.names[b]: '({}, {})'.format(*(
+                    self.mask(facts, m)
+                    for m in facts.closure(*((b, 0) if value else (0, b)))))
+                for b in bits}))
+        ret.append(self.block('DEDUCED', {
+            facts.names[bit]: '({},)'.format(', '.join(
+                f'({self.mask(facts, t)}, {self.mask(facts, f)}, {v})'
+                for t, f, v in found))
+            for bit, found in facts.deductions().items()}))
+        return '\n'.join(ret)
+
+    def rules(self, compiler, prefix=''):
+        """The tables of rules, to be written after ``definitions``."""
+        by_name = sorted(compiler.table, key=lambda c: c.__name__)
+        self.classes.update(by_name)
+        declared = {c.__name__: self.mask(compiler.facts, compiler.declared[c])
+                    for c in by_name}
+        lines = [f'{prefix}RULES = {{']
+        for cls in by_name:
+            lines.append(f'    {cls.__name__}: {{')
+            for bit, nodes in compiler.table[cls].items():
+                names = ', '.join(self.node(compiler, n) for n in nodes)
+                lines += wrap(f'{compiler.facts.names[bit]}: ({names},),',
+                              width=100, initial_indent=' '*8,
+                              subsequent_indent=' '*12)
+            lines.append('    },')
+        return '\n'.join([self.block(f'{prefix}DECLARED', declared), *lines, '}', ''])
+
+    def definitions(self):
+        """What the tables of rules refer to."""
+        lines = ['WHEN, COUNT, ACROSS = 0, 1, 2', '']
+        lines += [f'{name} = {text}' for text, name in self.conclusions.items()]
         lines += ['']
-        lines += [f'{name} = {text}' for text, name in nodes.items()]
-        lines += ['', 'RULES = {', *table, '}', '']
-        return '\n'.join(line.rstrip() for line in lines)
+        lines += [f'{name} = {text}' for text, name in self.nodes.items()]
+        return '\n'.join(lines + [''])
+
+    def imports(self):
+        modules = defaultdict(list)
+        for c in self.classes - {object}:
+            modules[c.__module__].append(c.__name__)
+        return ''.join(f'from {m} import {", ".join(sorted(names))}\n'
+                       for m, names in sorted(modules.items()))
+
+
+def number_and_matrix_facts():
+    """
+    The facts of each kind. A predicate is about matrices if there is a fact
+    about it in ``get_matrix_facts``, and about numbers otherwise.
+    """
+    x = Symbol('x')
+    numbers, matrices = get_number_facts(x), get_matrix_facts(x)
+    about_matrices = {p.function for p in matrices.atoms(AppliedPredicate)}
+    keys = [p for p in get_known_facts_keys() if p != Q.is_true]
+    return (Facts(numbers, [p for p in keys if p not in about_matrices]),
+            Facts(matrices, [p for p in keys if p in about_matrices]))
+
+
+def _clean(text):
+    return '\n'.join(line.rstrip() for line in text.split('\n'))
+
+
+def number_rules_source(rules):
+    """The source of ``number_rules_generated.py``."""
+    numbers, _ = number_and_matrix_facts()
+    compiler = Compiler(rules, numbers)
+    writer = Writer()
+    facts = writer.facts(compiler.facts)
+    tables = writer.rules(compiler)
+    terms = writer.block('TERMS', [writer.template(t) for t in compiler.terms])
+    constants = writer.block('CONSTANTS', [writer.template(c) for c in compiler.constants])
+    return _clean('\n'.join([
+        HEADER.format(source='number_rules')
+        + 'from sympy.core.sympify import sympify\n' + writer.imports(),
+        facts, terms, constants, writer.definitions(), tables]))
+
+
+def matrix_rules_source(rules, scalar_rules):
+    """The source of ``matrix_rules_generated.py``."""
+    numbers, matrices = number_and_matrix_facts()
+    compiler = Compiler(rules, matrices, other=numbers)
+    scalar_compiler = Compiler(scalar_rules, numbers, other=matrices)
+    if any(c.terms or c.constants for c in (compiler, scalar_compiler)):
+        raise ValueError('rules about matrices cannot build expressions')
+    writer = Writer()
+    facts = writer.facts(matrices)
+    tables = writer.rules(compiler), writer.rules(scalar_compiler, 'SCALAR_')
+    definitions = writer.definitions()
+    body = definitions + ''.join(tables)
+    used = [n for n in numbers.names.values() if re.search(rf'\b{n}\b', body)]
+    names = '\n'.join(wrap(', '.join(used), width=90, initial_indent='    ',
+                           subsequent_indent='    '))
+    return _clean('\n'.join([
+        HEADER.format(source='matrix_rules')
+        + f'from sympy.assumptions.number_rules_generated import (\n{names})\n'
+        + writer.imports(),
+        facts, definitions, *tables]))
