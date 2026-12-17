@@ -1,10 +1,12 @@
 from __future__ import annotations
 from sympy.assumptions.ask import (Q, ask, _ask_recursive)
+from sympy.core.numbers import I
 from sympy.core.symbol import Symbol
 from sympy.matrices.expressions.diagonal import (DiagMatrix, DiagonalMatrix)
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions import (MatrixSymbol, Identity, ZeroMatrix,
-        OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix)
+        OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix,
+        MatMul)
 from sympy.matrices.expressions.factorizations import LofLU
 from sympy.testing.pytest import XFAIL
 
@@ -295,3 +297,141 @@ def test_two_assumptions_about_one_matrix():
         Q.lower_triangular(X) & Q.upper_triangular(X)) is True
     assert _ask_recursive(Q.invertible(X), Q.fullrank(X) & Q.square(X)) is True
     assert _ask_recursive(Q.singular(X), ~Q.invertible(X)) is True
+
+
+def test_scalar_factors():
+    x = Symbol('x')
+    assert _ask_recursive(Q.singular(x*Identity(2)), Q.zero(x)) is True
+    assert _ask_recursive(Q.singular(MatMul(0, Identity(2)))) is True
+    assert _ask_recursive(Q.invertible(x*X), Q.fullrank(X) & Q.zero(x)) is False
+    assert _ask_recursive(Q.invertible(MatMul(0, X)), Q.fullrank(X)) is False
+    assert _ask_recursive(Q.invertible(MatMul(0, C0x0))) is None
+    assert _ask_recursive(Q.invertible(x*X), Q.invertible(X)) is None
+    assert _ask_recursive(Q.invertible(x*X), Q.invertible(X) & Q.nonzero(x)) is True
+    assert _ask_recursive(Q.invertible(I*X), Q.invertible(X)) is True
+    assert _ask_recursive(Q.invertible(x*X), ~Q.invertible(X)) is False
+    assert _ask_recursive(Q.fullrank(2*X*Z), Q.fullrank(X) & Q.fullrank(Z)) is True
+    assert _ask_recursive(Q.symmetric(MatMul(0, X)), Q.symmetric(X)) is True
+    assert _ask_recursive(Q.upper_triangular(x*X), Q.upper_triangular(X)) is True
+    assert _ask_recursive(Q.positive_definite(2*X), Q.positive_definite(X)) is True
+    assert _ask_recursive(Q.positive_definite(x*X), Q.positive_definite(X)) is None
+    assert _ask_recursive(Q.orthogonal(-X), Q.orthogonal(X)) is True
+    assert _ask_recursive(Q.unitary(I*X), Q.unitary(X)) is True
+    assert _ask_recursive(Q.integer_elements(2*X), Q.integer_elements(X)) is True
+    assert _ask_recursive(Q.integer_elements(X/2), Q.integer_elements(X)) is None
+    assert _ask_recursive(Q.integer_elements(x*X),
+        Q.integer_elements(X) & ~Q.integer(x)) is None
+
+
+def test_submatrices():
+    assert _ask_recursive(Q.singular(OneMatrix(2, 2)[:1, :1])) is None
+    assert _ask_recursive(Q.singular(X[:1, :1]), Q.singular(X)) is None
+    assert _ask_recursive(Q.singular(X[:1, :1]), Q.invertible(X)) is None
+    assert _ask_recursive(Q.invertible(X[:1, :1]), Q.fullrank(X)) is None
+    assert _ask_recursive(Q.orthogonal(X[:1, :1]), Q.orthogonal(X)) is None
+    assert _ask_recursive(Q.unitary(X[:1, :1]), Q.unitary(X)) is None
+    assert _ask_recursive(Q.invertible(X[:, :]), Q.invertible(X)) is True
+    assert _ask_recursive(Q.symmetric(X[::2, ::2]), Q.symmetric(X)) is True
+    assert _ask_recursive(Q.symmetric(X[:0, :0]), Q.symmetric(X)) is True
+    assert _ask_recursive(Q.positive_definite(X[1:, 1:]),
+        Q.positive_definite(X)) is True
+    assert _ask_recursive(Q.lower_triangular(X[::2, ::2]),
+        Q.lower_triangular(X)) is True
+    assert _ask_recursive(Q.upper_triangular(X[::-1, ::-1]),
+        Q.upper_triangular(X)) is None
+    assert _ask_recursive(Q.upper_triangular(Y[:2, :2]),
+        Q.upper_triangular(Y)) is True
+    assert _ask_recursive(Q.fullrank(X[:1, :]), Q.invertible(X)) is True
+    assert _ask_recursive(Q.fullrank(X[:, 1:]), Q.invertible(X)) is True
+    assert _ask_recursive(Q.fullrank(X[:1, :1]), Q.orthogonal(X)) is None
+    assert _ask_recursive(Q.real_elements(X[:1, :]), ~Q.real_elements(X)) is None
+
+
+def test_products_of_symmetric_and_positive_definite_matrices():
+    x = Symbol('x')
+    assert _ask_recursive(Q.symmetric(X**x*Z), Q.symmetric(X) & Q.invertible(X)
+        & Q.integer(x) & Q.symmetric(Z)) is None
+    assert _ask_recursive(Q.symmetric(X**x*Z), Q.diagonal(X) & Q.invertible(X)
+        & Q.integer(x) & Q.symmetric(Z)) is None
+    assert _ask_recursive(Q.symmetric(X*Z*X), Q.symmetric(X) & Q.symmetric(Z)) is True
+    assert _ask_recursive(Q.symmetric(X.T*Z*X), ~Q.symmetric(Z)) is None
+    assert _ask_recursive(Q.symmetric(X**2*X), Q.symmetric(X)) is True
+    assert _ask_recursive(Q.symmetric(X*Z), Q.diagonal(X) & Q.diagonal(Z)) is True
+    assert _ask_recursive(Q.positive_definite(X*Z),
+        Q.positive_definite(X) & Q.positive_definite(Z)) is None
+    assert _ask_recursive(Q.positive_definite(X*Z),
+        Q.positive_definite(X) & Q.positive_definite(Z)
+        & Q.diagonal(X) & Q.diagonal(Z)) is True
+    assert _ask_recursive(Q.positive_definite(X**2*X), Q.positive_definite(X)) is True
+    assert _ask_recursive(Q.positive_definite(X.T*Z*X),
+        Q.positive_definite(Z) & Q.invertible(X)) is None
+    assert _ask_recursive(Q.positive_definite(X.T*Z*X),
+        Q.positive_definite(Z) & Q.invertible(X) & Q.real_elements(X)) is True
+    assert _ask_recursive(Q.positive_definite(X.adjoint()*Z*X),
+        Q.positive_definite(Z) & Q.invertible(X)) is True
+    assert _ask_recursive(Q.positive_definite(Y*Y.T), Q.fullrank(Y)) is None
+    assert _ask_recursive(Q.positive_definite(Y*Y.T),
+        Q.fullrank(Y) & Q.real_elements(Y)) is True
+    assert _ask_recursive(Q.fullrank(Y*Y.T), Q.fullrank(Y)) is None
+
+
+def test_products_through_fewer_dimensions():
+    assert _ask_recursive(Q.invertible(Y.T*Y)) is False
+    assert _ask_recursive(Q.orthogonal(Y.T*Y)) is False
+    assert _ask_recursive(Q.unitary(Y.T*Y)) is False
+    assert _ask_recursive(Q.positive_definite(Y.T*Y)) is False
+    assert _ask_recursive(Q.invertible(V1*V1.T)) is False
+    assert _ask_recursive(Q.fullrank(Y.T*Y), Q.fullrank(Y)) is False
+    assert _ask_recursive(Q.invertible(Y*Y.T)) is None
+
+
+def test_empty_and_rectangular_matrices():
+    assert _ask_recursive(Q.singular(ZeroMatrix(0, 0))) is False
+    assert _ask_recursive(Q.fullrank(ZeroMatrix(2, 0))) is True
+    assert _ask_recursive(Q.positive_definite(ZeroMatrix(0, 0))) is True
+    n = Symbol('n', integer=True, nonnegative=True)
+    assert _ask_recursive(Q.invertible(ZeroMatrix(n, n))) is None
+    assert _ask_recursive(Q.invertible(ZeroMatrix(n + 1, n + 1))) is False
+    assert _ask_recursive(Q.singular(OneMatrix(0, 0))) is False
+    assert _ask_recursive(Q.fullrank(OneMatrix(1, 3))) is True
+    assert _ask_recursive(Q.upper_triangular(OneMatrix(1, 3))) is True
+    assert _ask_recursive(Q.lower_triangular(OneMatrix(1, 3))) is False
+    Z23 = ZeroMatrix(2, 3)
+    assert _ask_recursive(Q.upper_triangular(Z23)) is True
+    assert _ask_recursive(Q.lower_triangular(Z23)) is True
+    assert _ask_recursive(Q.diagonal(Z23)) is False
+    assert _ask_recursive(Q.upper_triangular(DiagonalMatrix(Y))) is True
+    assert _ask_recursive(Q.diagonal(DiagonalMatrix(Y))) is False
+    assert _ask_recursive(Q.diagonal(Y),
+        Q.upper_triangular(Y) & Q.lower_triangular(Y)) is False
+
+
+def test_numbers_computed_from_a_matrix():
+    assert _ask_recursive(Q.positive_infinite(Trace(X)), Q.integer_elements(X)) is False
+    assert _ask_recursive(Q.negative_infinite(Determinant(X)),
+        Q.complex_elements(X)) is False
+    assert _ask_recursive(Q.positive_infinite(X[0, 0]), Q.real_elements(X)) is False
+    assert _ask_recursive(Q.finite(Trace(X)), Q.complex_elements(X)) is True
+    for e in (Trace(X), Determinant(X), X[0, 0]):
+        assert _ask_recursive(Q.extended_real(e), Q.positive_definite(X)) is True
+    assert _ask_recursive(Q.real(X[0, 1]), Q.positive_definite(X)) is None
+    assert _ask_recursive(Q.positive(Trace(C0x0)), Q.positive_definite(C0x0)) is None
+    assert _ask_recursive(Q.positive(Determinant(C0x0)),
+        Q.positive_definite(C0x0)) is True
+
+
+def test_elements_of_products_and_blocks():
+    assert _ask_recursive(Q.integer_elements(X*Z),
+        ~Q.integer_elements(X) & Q.integer_elements(Z)) is None
+    assert _ask_recursive(Q.real_elements(BlockMatrix([[X, Z]])),
+        Q.real_elements(X)) is None
+    assert _ask_recursive(Q.real_elements(BlockMatrix([[X, Z]])),
+        ~Q.real_elements(X)) is False
+
+
+def test_explicit_matrices_with_symbols():
+    x = Symbol('x')
+    assert _ask_recursive(Q.invertible(Matrix([[x]]))) is None
+    assert _ask_recursive(Q.invertible(Matrix([[x]])), Q.zero(x)) is False
+    assert _ask_recursive(Q.invertible(Matrix([[x, 0], [0, 1]])), Q.positive(x)) is True
+    assert _ask_recursive(Q.invertible(Matrix([[1, 2], [2, 4]]))) is False
