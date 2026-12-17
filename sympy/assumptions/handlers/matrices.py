@@ -12,7 +12,8 @@ from sympy.matrices import MatrixBase
 from sympy.matrices.expressions import (BlockMatrix, BlockDiagMatrix,
     MatMul, MatPow, MatrixSlice, MatrixSymbol, OneMatrix, Trace)
 from sympy.matrices.expressions.blockmatrix import reblock_2x2
-from sympy.matrices.expressions.factorizations import Factorization
+from sympy.matrices.expressions.factorizations import (Factorization, LofLU,
+    QofQR, RofQR, SofSVD, UofLU, UofSVD, VofSVD)
 from sympy.matrices.expressions.fourier import DFT
 from sympy.matrices.expressions.matexpr import MatrixElement
 from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
@@ -379,10 +380,17 @@ for _predicate, _cls in (
         (Q.complex_elements, ComplexElementsPredicate)):
     _register_elements(_predicate, _cls)
 
-for _predicate, _cls in (
-        (Q.real_elements, RealElementsPredicate),
-        (Q.complex_elements, ComplexElementsPredicate)):
-    _register_factorization_elements(_predicate, _cls)
+_register_factorization_elements(Q.complex_elements, ComplexElementsPredicate)
+
+# The eigenvalues and eigenvectors of a real matrix, and the Cholesky factors
+# of one which is not positive definite, need not be real.
+_REAL_FACTORS = (LofLU, UofLU, QofQR, RofQR, UofSVD, SofSVD, VofSVD)
+
+@RealElementsPredicate.register(Factorization)
+def _(expr, assumptions):
+    if (type(expr) in _REAL_FACTORS
+            and _holds(Q.real_elements(expr.arg), assumptions)):
+        return True
 
 @ComplexElementsPredicate.register(DFT)
 def _(expr, assumptions):

@@ -7,7 +7,9 @@ from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions import (MatrixSymbol, Identity, ZeroMatrix,
         OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix,
         MatMul)
-from sympy.matrices.expressions.factorizations import LofLU
+from sympy.matrices.expressions.factorizations import (LofCholesky, LofLU,
+    QofQR, SofSVD, UofCholesky, eig)
+from sympy.matrices.expressions.matexpr import MatrixElement
 from sympy.testing.pytest import XFAIL
 
 X = MatrixSymbol('X', 2, 2)
@@ -447,3 +449,15 @@ def test_dimensions_which_are_equal_but_written_differently():
     W = MatrixSymbol('W', n, n + 1)
     assert ask(Q.square(W)) is False
     assert ask(Q.singular(W)) is True
+
+
+def test_factors_of_a_real_matrix():
+    A = MatrixSymbol('A', 2, 2)
+    for f in (eig(A)[0], eig(A)[1], LofCholesky(A), UofCholesky(A)):
+        element = MatrixElement(f, 0, 0)
+        assert ask(Q.extended_real(element), Q.real_elements(A)) is None
+        assert ask(Q.real_elements(f), Q.real_elements(A)) is None
+    for f in (LofLU(A), QofQR(A), SofSVD(A)):
+        assert ask(Q.real_elements(f), Q.real_elements(A)) is True
+        element = MatrixElement(f, 0, 0)
+        assert ask(Q.extended_real(element), Q.real_elements(A)) is True
