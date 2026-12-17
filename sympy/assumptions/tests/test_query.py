@@ -8,7 +8,9 @@ from sympy.assumptions.facts import (single_fact_lookup,
     get_known_facts, generate_known_facts_dict, get_known_facts_keys)
 from sympy.assumptions.ask_generated import (get_all_known_facts,
     get_known_facts_dict)
+from sympy.concrete.summations import Sum
 from sympy.core.add import Add
+from sympy.core.expr import Expr
 from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Integer, Rational, oo, zoo, pi)
 from sympy.core.singleton import S
@@ -21,6 +23,7 @@ from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (
     acos, acot, asin, atan, cos, cot, sin, tan)
+from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import Equivalent, Implies, Xor, And, to_cnf
 from sympy.matrices import Matrix, SparseMatrix
 from sympy.matrices.expressions import Determinant, MatrixSymbol, Trace
@@ -2698,6 +2701,25 @@ def test_noncommutative_arguments():
     assert _ask_recursive(Q.finite(d**-2)) is False
     assert _ask_recursive(Q.finite(1/x), ~Q.commutative(x)) is False
     assert _ask_recursive(Q.finite(sign(d))) is None
+
+
+def test_noncommutative_products():
+    class Operator(Expr):
+        is_commutative = False
+
+    a, b = Operator(x), Operator(y)
+    d, e = symbols('d e', commutative=False)
+    assert _ask_recursive(Q.commutative(a)) is False
+    assert _ask_recursive(Q.commutative(a*b)) is False
+    for product in (a*b, 2*a*b, d*e, x*d*e, a*d):
+        assert _ask_recursive(Q.nonzero(product)) is False
+
+
+def test_odd_and_composite_ask_first_whether_it_is_an_integer():
+    for expr in (Integral(x, (x, -1, 1)), Sum(1/x, (x, 1, oo))):
+        assert _ask_recursive(Q.integer(expr)) is None
+        assert _ask_recursive(Q.odd(expr)) is None
+    assert _ask_recursive(Q.composite(Integral(x, (x, -1, 1)))) is None
 
 
 def test_zero_factors_and_imaginary_exponents():

@@ -18,6 +18,8 @@ __all__ = ['CommutativePredicate', 'IsTruePredicate', 'test_closed_group']
 
 @CommutativePredicate.register(Basic)
 def _(expr, assumptions):
+    if expr.is_commutative is False:
+        return False
     for arg in expr.args:
         if not _ask_recursive(Q.commutative(arg), assumptions):
             return False
