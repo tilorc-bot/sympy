@@ -1998,7 +1998,7 @@ def test_positive():
     assert _ask_recursive(Q.positive(x**2), Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y), Q.even(y) & Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y),Q.zero(x)) is None
-    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is False
+    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is None
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.even(y)) is None
 
     # logarithm

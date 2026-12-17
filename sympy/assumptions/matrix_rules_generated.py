@@ -125,17 +125,17 @@ WHEN, COUNT, ACROSS = 0, 1, 2
 C0 = (INVERTIBLE|FULLRANK|SQUARE, SINGULAR)
 C1 = (SINGULAR, INVERTIBLE|ORTHOGONAL|UNITARY|POSITIVE_DEFINITE)
 C2 = (INVERTIBLE|UNITARY|FULLRANK|SQUARE|NORMAL, SINGULAR)
-C3 = (SINGULAR, INVERTIBLE|ORTHOGONAL|UNITARY|POSITIVE_DEFINITE|FULLRANK)
+C3 = (0, ORTHOGONAL|UNITARY)
 C4 = (FULLRANK, 0)
-C5 = (0, ORTHOGONAL|UNITARY)
+C5 = (SINGULAR, INVERTIBLE|ORTHOGONAL|UNITARY|POSITIVE_DEFINITE|FULLRANK)
 C6 = (SYMMETRIC|UPPER_TRIANGULAR|LOWER_TRIANGULAR|DIAGONAL|SQUARE|NORMAL|TRIANGULAR, 0)
 C7 = (0, DIAGONAL)
 C8 = (INTEGER_ELEMENTS|REAL_ELEMENTS|COMPLEX_ELEMENTS, 0)
 C9 = (REAL_ELEMENTS|COMPLEX_ELEMENTS, 0)
 C10 = (COMPLEX_ELEMENTS, 0)
-C11 = (SYMMETRIC|SQUARE, 0)
-C12 = (UPPER_TRIANGULAR|TRIANGULAR, 0)
-C13 = (LOWER_TRIANGULAR|TRIANGULAR, 0)
+C11 = (UPPER_TRIANGULAR|TRIANGULAR, 0)
+C12 = (LOWER_TRIANGULAR|TRIANGULAR, 0)
+C13 = (SYMMETRIC|SQUARE, 0)
 C14 = (0, 0)
 C15 = (INVERTIBLE|POSITIVE_DEFINITE|FULLRANK|SQUARE, SINGULAR)
 C16 = (INVERTIBLE|ORTHOGONAL|UNITARY|FULLRANK|SQUARE|NORMAL, SINGULAR)
@@ -155,9 +155,9 @@ C28 = (COMPLEX, POSITIVE_INFINITE|NEGATIVE_INFINITE)
 R0 = (WHEN, ((0, INVERTIBLE, 0, ((INVERTIBLE, True), )), ), (), C0)
 R1 = (WHEN, ((0, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C1)
 R2 = (WHEN, ((0, UNITARY, 0, ((UNITARY, True), )), ), (), C2)
-R3 = (WHEN, ((0, 0, FULLRANK, ((FULLRANK, False), )), ), (), C3)
+R3 = (WHEN, ((0, 0, UNITARY, ((UNITARY, False), )), ), (), C3)
 R4 = (WHEN, ((0, FULLRANK, 0, ((FULLRANK, True), )), ), (), C4)
-R5 = (WHEN, ((0, 0, UNITARY, ((UNITARY, False), )), ), (), C5)
+R5 = (WHEN, ((0, 0, FULLRANK, ((FULLRANK, False), )), ), (), C5)
 R6 = (WHEN, ((0, DIAGONAL, 0, ((DIAGONAL, True), )), ), (), C6)
 R7 = (WHEN, ((0, 0, DIAGONAL, ((DIAGONAL, False), )), ), (), C7)
 R8 = (WHEN, ((0, INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), ), (), C8)
@@ -173,69 +173,71 @@ R17 = (COUNT, (0, COMPLEX_ELEMENTS, ((COMPLEX_ELEMENTS, False), )), (COMPLEX_ELE
 R18 = (WHEN, (), (), C15)
 R19 = (WHEN, (), (), C16)
 R20 = (WHEN, (), (), C6)
-R21 = (WHEN, (), (), C11)
+R21 = (WHEN, (), (), C13)
 R22 = (WHEN, (), (), C8)
-R23 = (WHEN, ((0, UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), ), (), C12)
-R24 = (WHEN, ((0, LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), ), (), C13)
-R25 = (WHEN, ((0, SYMMETRIC, 0, ((SYMMETRIC, True), )), ), (), C11)
+R23 = (WHEN, ((0, UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), ), (), C11)
+R24 = (WHEN, ((0, LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), ), (), C12)
+R25 = (WHEN, ((0, SYMMETRIC, 0, ((SYMMETRIC, True), )), ), (), C13)
 R26 = (WHEN, ((0, 0, SYMMETRIC, ((SYMMETRIC, False), )), ), (), C17)
 R27 = (WHEN, ((0, ORTHOGONAL, 0, ((ORTHOGONAL, True), )), ), (), C16)
 R28 = (WHEN, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ), (), C15)
 R29 = (WHEN, (), (), C0)
 R30 = (WHEN, (), (), C4)
 R31 = (COUNT, (0, POSITIVE_DEFINITE, ((POSITIVE_DEFINITE, False), )), (POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), (), 2, (C15, C14, C14, C14))
-R32 = (COUNT, (0, SYMMETRIC, ((SYMMETRIC, False), )), (SYMMETRIC, 0, ((SYMMETRIC, True), )), (), 2, (C11, C14, C14, C14))
-R33 = (COUNT, (0, DIAGONAL, ((DIAGONAL, False), )), (DIAGONAL, 0, ((DIAGONAL, True), )), (), 2, (C6, C14, C14, C14))
-R34 = (COUNT, (0, UPPER_TRIANGULAR, ((UPPER_TRIANGULAR, False), )), (UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), (), 2, (C12, C14, C14, C14))
-R35 = (COUNT, (0, LOWER_TRIANGULAR, ((LOWER_TRIANGULAR, False), )), (LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), (), 2, (C13, C14, C14, C14))
+R32 = (COUNT, (0, SYMMETRIC, ((SYMMETRIC, False), )), (SYMMETRIC, 0, ((SYMMETRIC, True), )), (), 2, (C13, C14, C14, C14))
+R33 = (COUNT, (0, UPPER_TRIANGULAR, ((UPPER_TRIANGULAR, False), )), (UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), (), 2, (C11, C14, C14, C14))
+R34 = (COUNT, (0, LOWER_TRIANGULAR, ((LOWER_TRIANGULAR, False), )), (LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), (), 2, (C12, C14, C14, C14))
+R35 = (COUNT, (0, DIAGONAL, ((DIAGONAL, False), )), (DIAGONAL, 0, ((DIAGONAL, True), )), (), 2, (C6, C14, C14, C14))
 R36 = (COUNT, (0, INTEGER_ELEMENTS, ((INTEGER_ELEMENTS, False), )), (INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), (), 2, (C8, C18, C14, C14))
 R37 = (COUNT, (0, REAL_ELEMENTS, ((REAL_ELEMENTS, False), )), (REAL_ELEMENTS, 0, ((REAL_ELEMENTS, True), )), (), 2, (C9, C19, C14, C14))
 R38 = (COUNT, (0, COMPLEX_ELEMENTS, ((COMPLEX_ELEMENTS, False), )), (COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), (), 2, (C10, C20, C14, C14))
 R39 = (COUNT, (0, INVERTIBLE, ((INVERTIBLE, False), )), (INVERTIBLE, 0, ((INVERTIBLE, True), )), (), 2, (C0, C14, C14, C14))
 R40 = (COUNT, (SQUARE, INVERTIBLE, ((INVERTIBLE, False), (SQUARE, True), )), (SQUARE, 0, ((SQUARE, True), )), (), 0, (C14, C1, C1, C1))
-R41 = (ACROSS, ((0, SYMMETRIC, 0, ((SYMMETRIC, True), )), ), (), C11, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
-R42 = (ACROSS, ((0, SYMMETRIC|INVERTIBLE, 0, ((SYMMETRIC, True), (INVERTIBLE, True), )), ), (), C11, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R43 = (ACROSS, ((0, DIAGONAL, 0, ((DIAGONAL, True), )), ), (), C6, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
-R44 = (ACROSS, ((0, INVERTIBLE|DIAGONAL, 0, ((INVERTIBLE, True), (DIAGONAL, True), )), ), (), C6, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R45 = (ACROSS, ((0, UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), ), (), C12, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
-R46 = (ACROSS, ((0, INVERTIBLE|UPPER_TRIANGULAR, 0, ((INVERTIBLE, True), (UPPER_TRIANGULAR, True), )), ), (), C12, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R47 = (ACROSS, ((0, LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), ), (), C13, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
-R48 = (ACROSS, ((0, INVERTIBLE|LOWER_TRIANGULAR, 0, ((INVERTIBLE, True), (LOWER_TRIANGULAR, True), )), ), (), C13, ((1, INTEGER, 0, ((INTEGER, True), )), ))
+R41 = (ACROSS, ((0, SYMMETRIC, 0, ((SYMMETRIC, True), )), ), (), C13, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
+R42 = (ACROSS, ((0, SYMMETRIC|INVERTIBLE, 0, ((SYMMETRIC, True), (INVERTIBLE, True), )), ), (), C13, ((1, INTEGER, 0, ((INTEGER, True), )), ))
+R43 = (ACROSS, ((0, UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), ), (), C11, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
+R44 = (ACROSS, ((0, INVERTIBLE|UPPER_TRIANGULAR, 0, ((INVERTIBLE, True), (UPPER_TRIANGULAR, True), )), ), (), C11, ((1, INTEGER, 0, ((INTEGER, True), )), ))
+R45 = (ACROSS, ((0, LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), ), (), C12, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
+R46 = (ACROSS, ((0, INVERTIBLE|LOWER_TRIANGULAR, 0, ((INVERTIBLE, True), (LOWER_TRIANGULAR, True), )), ), (), C12, ((1, INTEGER, 0, ((INTEGER, True), )), ))
+R47 = (ACROSS, ((0, DIAGONAL, 0, ((DIAGONAL, True), )), ), (), C6, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
+R48 = (ACROSS, ((0, INVERTIBLE|DIAGONAL, 0, ((INVERTIBLE, True), (DIAGONAL, True), )), ), (), C6, ((1, INTEGER, 0, ((INTEGER, True), )), ))
 R49 = (ACROSS, ((0, REAL_ELEMENTS, 0, ((REAL_ELEMENTS, True), )), ), (), C9, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
 R50 = (ACROSS, ((0, INVERTIBLE|REAL_ELEMENTS, 0, ((INVERTIBLE, True), (REAL_ELEMENTS, True), )), ), (), C9, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R51 = (ACROSS, ((0, INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), ), (), C8, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
-R52 = (ACROSS, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ), (), C10, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
-R53 = (ACROSS, ((0, INVERTIBLE|COMPLEX_ELEMENTS, 0, ((INVERTIBLE, True), (COMPLEX_ELEMENTS, True), )), ), (), C10, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R54 = (ACROSS, ((0, FULLRANK, 0, ((FULLRANK, True), )), ), (), C4, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
+R51 = (ACROSS, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ), (), C10, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
+R52 = (ACROSS, ((0, INVERTIBLE|COMPLEX_ELEMENTS, 0, ((INVERTIBLE, True), (COMPLEX_ELEMENTS, True), )), ), (), C10, ((1, INTEGER, 0, ((INTEGER, True), )), ))
+R53 = (ACROSS, ((0, FULLRANK, 0, ((FULLRANK, True), )), ), (), C4, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
+R54 = (ACROSS, ((0, INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), ), (), C8, ((1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ))
 R55 = (ACROSS, ((0, INVERTIBLE, 0, ((INVERTIBLE, True), )), ), (), C0, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R56 = (ACROSS, ((0, ORTHOGONAL, 0, ((ORTHOGONAL, True), )), ), (), C16, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R57 = (ACROSS, ((0, UNITARY, 0, ((UNITARY, True), )), ), (), C2, ((1, INTEGER, 0, ((INTEGER, True), )), ))
-R58 = (ACROSS, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ), (), C15, ((1, REAL, 0, ((REAL, True), )), ))
-R59 = (ACROSS, ((0, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C1, ((1, INTEGER|POSITIVE, 0, ((INTEGER, True), (POSITIVE, True), )), ))
+R56 = (ACROSS, ((0, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C1, ((1, INTEGER|POSITIVE, 0, ((INTEGER, True), (POSITIVE, True), )), ))
+R57 = (ACROSS, ((0, ORTHOGONAL, 0, ((ORTHOGONAL, True), )), ), (), C16, ((1, INTEGER, 0, ((INTEGER, True), )), ))
+R58 = (ACROSS, ((0, UNITARY, 0, ((UNITARY, True), )), ), (), C2, ((1, INTEGER, 0, ((INTEGER, True), )), ))
+R59 = (ACROSS, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ), (), C15, ((1, REAL, 0, ((REAL, True), )), ))
 R60 = (WHEN, ((-1, 0, SQUARE, ((SQUARE, False), )), ), (), C1)
-R61 = (WHEN, ((-1, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C1)
-R62 = (WHEN, ((-1, INVERTIBLE, 0, ((INVERTIBLE, True), )), ), (), C0)
-R63 = (WHEN, ((-1, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C21)
-R64 = (WHEN, ((-1, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C5)
-R65 = (WHEN, ((-1, 0, SQUARE, ((SQUARE, False), )), ), (), C22)
-R66 = (WHEN, ((-1, 0, SQUARE, ((SQUARE, False), )), ), (), C17)
-R67 = (WHEN, ((-1, DIAGONAL, 0, ((DIAGONAL, True), )), ), (), C11)
-R68 = (WHEN, ((0, 0, INTEGER_ELEMENTS, ((INTEGER_ELEMENTS, False), )), ), (), C18)
-R69 = (WHEN, ((0, 0, REAL_ELEMENTS, ((REAL_ELEMENTS, False), )), ), (), C19)
-R70 = (WHEN, ((0, 0, COMPLEX_ELEMENTS, ((COMPLEX_ELEMENTS, False), )), ), (), C20)
-R71 = (WHEN, ((0, LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), ), (), C12)
-R72 = (WHEN, ((0, 0, LOWER_TRIANGULAR, ((LOWER_TRIANGULAR, False), )), ), (), C23)
-R73 = (WHEN, ((0, 0, UPPER_TRIANGULAR, ((UPPER_TRIANGULAR, False), )), ), (), C24)
-R74 = (WHEN, ((0, UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), ), (), C13)
-R75 = (WHEN, ((0, 0, ORTHOGONAL, ((ORTHOGONAL, False), )), ), (), C21)
-R76 = (WHEN, ((0, 0, POSITIVE_DEFINITE, ((POSITIVE_DEFINITE, False), )), ), (), C22)
-R77 = (WHEN, (), (), C3)
-R78 = (WHEN, (), (), C1)
-R79 = (WHEN, (), (), C22)
-R80 = (ACROSS, (), (), C25, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ))
-R81 = (ACROSS, (), (), C26, ((0, INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), ))
-R82 = (ACROSS, (), (), C27, ((0, REAL_ELEMENTS, 0, ((REAL_ELEMENTS, True), )), ))
-R83 = (ACROSS, (), (), C28, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ))
+R61 = (WHEN, ((-1, FULLRANK|SQUARE, 0, ((FULLRANK, True), (SQUARE, True), )), ), (), C0)
+R62 = (WHEN, ((-1, 0, SQUARE, ((SQUARE, False), )), ), (), C17)
+R63 = (WHEN, ((-1, DIAGONAL, 0, ((DIAGONAL, True), )), ), (), C13)
+R64 = (WHEN, ((-1, 0, SQUARE, ((SQUARE, False), )), ), (), C7)
+R65 = (WHEN, ((-1, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C21)
+R66 = (WHEN, ((-1, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C3)
+R67 = (WHEN, ((-1, 0, SQUARE, ((SQUARE, False), )), ), (), C22)
+R68 = (WHEN, ((-1, 0, INVERTIBLE, ((INVERTIBLE, False), )), ), (), C1)
+R69 = (WHEN, ((-1, INVERTIBLE, 0, ((INVERTIBLE, True), )), ), (), C0)
+R70 = (WHEN, ((0, 0, INTEGER_ELEMENTS, ((INTEGER_ELEMENTS, False), )), ), (), C18)
+R71 = (WHEN, ((0, 0, REAL_ELEMENTS, ((REAL_ELEMENTS, False), )), ), (), C19)
+R72 = (WHEN, ((0, 0, COMPLEX_ELEMENTS, ((COMPLEX_ELEMENTS, False), )), ), (), C20)
+R73 = (WHEN, ((0, LOWER_TRIANGULAR, 0, ((LOWER_TRIANGULAR, True), )), ), (), C11)
+R74 = (WHEN, ((0, 0, LOWER_TRIANGULAR, ((LOWER_TRIANGULAR, False), )), ), (), C23)
+R75 = (WHEN, ((0, UPPER_TRIANGULAR, 0, ((UPPER_TRIANGULAR, True), )), ), (), C12)
+R76 = (WHEN, ((0, 0, UPPER_TRIANGULAR, ((UPPER_TRIANGULAR, False), )), ), (), C24)
+R77 = (WHEN, ((0, 0, ORTHOGONAL, ((ORTHOGONAL, False), )), ), (), C21)
+R78 = (WHEN, ((0, 0, POSITIVE_DEFINITE, ((POSITIVE_DEFINITE, False), )), ), (), C22)
+R79 = (WHEN, (), (), C5)
+R80 = (WHEN, (), (), C1)
+R81 = (WHEN, (), (), C22)
+R82 = (ACROSS, (), (), C25, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ))
+R83 = (ACROSS, (), (), C26, ((0, INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), ))
+R84 = (ACROSS, (), (), C27, ((0, REAL_ELEMENTS, 0, ((REAL_ELEMENTS, True), )), ))
+R85 = (ACROSS, (), (), C28, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ))
 
 DECLARED = {
     Adjoint: INVERTIBLE|UNITARY|DIAGONAL|FULLRANK,
@@ -254,7 +256,7 @@ DECLARED = {
     MatMul: INVERTIBLE|UPPER_TRIANGULAR|LOWER_TRIANGULAR|DIAGONAL,
     MatPow:
         SYMMETRIC|INVERTIBLE|ORTHOGONAL|UNITARY|POSITIVE_DEFINITE|UPPER_TRIANGULAR|LOWER_TRIANGULAR|DIAGONAL|FULLRANK|INTEGER_ELEMENTS|REAL_ELEMENTS|COMPLEX_ELEMENTS,
-    MatrixExpr: SYMMETRIC|INVERTIBLE|ORTHOGONAL|UNITARY|POSITIVE_DEFINITE|SINGULAR,
+    MatrixExpr: SYMMETRIC|INVERTIBLE|ORTHOGONAL|UNITARY|POSITIVE_DEFINITE|DIAGONAL|SINGULAR,
     OneMatrix: SYMMETRIC|INTEGER_ELEMENTS,
     Trace: INTEGER_ELEMENTS|REAL_ELEMENTS|COMPLEX_ELEMENTS,
     Transpose:
@@ -265,52 +267,44 @@ DECLARED = {
 
 RULES = {
     Adjoint: {
-        INVERTIBLE: (R0, R1, R2, R3,),
-        FULLRANK: (R0, R2, R4, R3,),
-        SINGULAR: (R0, R1, R2, R3,),
-        ORTHOGONAL: (R1, R5, R3,),
-        UNITARY: (R1, R2, R5, R3,),
-        POSITIVE_DEFINITE: (R1, R3,),
-        SYMMETRIC: (R6,),
+        INVERTIBLE: (R0, R1,),
+        UNITARY: (R2, R3,),
+        FULLRANK: (R4, R5,),
         DIAGONAL: (R6, R7,),
     },
     Conjugate: {
-        INVERTIBLE: (R0, R1, R2, R3,),
-        FULLRANK: (R0, R2, R4, R3,),
-        SINGULAR: (R0, R1, R2, R3,),
-        ORTHOGONAL: (R1, R5, R3,),
-        UNITARY: (R1, R2, R5, R3,),
-        POSITIVE_DEFINITE: (R1, R3,),
-        SYMMETRIC: (R6,),
+        INVERTIBLE: (R0, R1,),
+        UNITARY: (R2, R3,),
+        FULLRANK: (R4, R5,),
         DIAGONAL: (R6, R7,),
     },
     Determinant: {
         INTEGER_ELEMENTS: (R8,),
-        REAL_ELEMENTS: (R8, R9,),
-        COMPLEX_ELEMENTS: (R8, R9, R10,),
+        REAL_ELEMENTS: (R9,),
+        COMPLEX_ELEMENTS: (R10,),
     },
     DiagMatrix: {
         INTEGER_ELEMENTS: (R8,),
-        REAL_ELEMENTS: (R8, R9,),
-        COMPLEX_ELEMENTS: (R8, R9, R10,),
-        SYMMETRIC: (R11, R12,),
-        UPPER_TRIANGULAR: (R11, R13,),
-        LOWER_TRIANGULAR: (R11, R14,),
+        REAL_ELEMENTS: (R9,),
+        COMPLEX_ELEMENTS: (R10,),
         DIAGONAL: (R11,),
+        UPPER_TRIANGULAR: (R12,),
+        LOWER_TRIANGULAR: (R13,),
+        SYMMETRIC: (R14,),
     },
     DiagonalMatrix: {
         INTEGER_ELEMENTS: (R8,),
-        REAL_ELEMENTS: (R8, R9,),
-        COMPLEX_ELEMENTS: (R8, R9, R10,),
-        SYMMETRIC: (R11, R12,),
-        UPPER_TRIANGULAR: (R11, R13,),
-        LOWER_TRIANGULAR: (R11, R14,),
+        REAL_ELEMENTS: (R9,),
+        COMPLEX_ELEMENTS: (R10,),
         DIAGONAL: (R11,),
+        UPPER_TRIANGULAR: (R12,),
+        LOWER_TRIANGULAR: (R13,),
+        SYMMETRIC: (R14,),
     },
     HadamardProduct: {
-        REAL_ELEMENTS: (R15, R16,),
-        COMPLEX_ELEMENTS: (R15, R16, R17,),
+        REAL_ELEMENTS: (R15,),
         INTEGER_ELEMENTS: (R16,),
+        COMPLEX_ELEMENTS: (R17,),
     },
     Identity: {
         INVERTIBLE: (R18, R19,),
@@ -331,105 +325,97 @@ RULES = {
         COMPLEX_ELEMENTS: (R22,),
     },
     Inverse: {
-        UPPER_TRIANGULAR: (R23, R6,),
-        LOWER_TRIANGULAR: (R24, R6,),
-        SYMMETRIC: (R6, R25, R26,),
-        DIAGONAL: (R6, R26,),
+        UPPER_TRIANGULAR: (R23,),
+        LOWER_TRIANGULAR: (R24,),
+        DIAGONAL: (R6,),
         COMPLEX_ELEMENTS: (R10,),
-        INVERTIBLE: (R27, R2, R28, R29,),
+        SYMMETRIC: (R25, R26,),
         ORTHOGONAL: (R27,),
-        UNITARY: (R27, R2,),
-        FULLRANK: (R27, R2, R28, R29, R30,),
-        SINGULAR: (R27, R2, R28, R29,),
+        UNITARY: (R2,),
         POSITIVE_DEFINITE: (R28,),
+        INVERTIBLE: (R29,),
+        FULLRANK: (R29, R30,),
         SQUARE: (R29,),
+        SINGULAR: (R29,),
     },
     MatAdd: {
-        INVERTIBLE: (R31,),
         POSITIVE_DEFINITE: (R31,),
-        SINGULAR: (R31,),
-        SYMMETRIC: (R32, R33,),
-        UPPER_TRIANGULAR: (R34, R33,),
-        LOWER_TRIANGULAR: (R35, R33,),
-        DIAGONAL: (R33,),
-        INTEGER_ELEMENTS: (R36, R37, R38,),
-        REAL_ELEMENTS: (R36, R37, R38,),
-        COMPLEX_ELEMENTS: (R36, R37, R38,),
+        SYMMETRIC: (R32,),
+        UPPER_TRIANGULAR: (R33,),
+        LOWER_TRIANGULAR: (R34,),
+        DIAGONAL: (R35,),
+        INTEGER_ELEMENTS: (R36,),
+        REAL_ELEMENTS: (R37,),
+        COMPLEX_ELEMENTS: (R38,),
     },
     MatMul: {
         INVERTIBLE: (R39, R40,),
-        SINGULAR: (R39, R40,),
-        ORTHOGONAL: (R40,),
-        UNITARY: (R40,),
-        POSITIVE_DEFINITE: (R40,),
-        UPPER_TRIANGULAR: (R34, R33,),
-        LOWER_TRIANGULAR: (R35, R33,),
-        SYMMETRIC: (R33,),
-        DIAGONAL: (R33,),
+        UPPER_TRIANGULAR: (R33,),
+        LOWER_TRIANGULAR: (R34,),
+        DIAGONAL: (R35,),
     },
     MatPow: {
-        SYMMETRIC: (R41, R42, R43, R44,),
-        UPPER_TRIANGULAR: (R45, R46, R43, R44,),
-        LOWER_TRIANGULAR: (R47, R48, R43, R44,),
-        DIAGONAL: (R43, R44,),
-        REAL_ELEMENTS: (R49, R50, R51,),
-        COMPLEX_ELEMENTS: (R49, R50, R52, R53, R51,),
-        FULLRANK: (R54, R55, R56, R57, R58,),
-        INTEGER_ELEMENTS: (R51,),
-        INVERTIBLE: (R55, R56, R57, R59, R58,),
-        SINGULAR: (R55, R56, R57, R59, R58,),
-        ORTHOGONAL: (R56, R59,),
-        UNITARY: (R56, R57, R59,),
-        POSITIVE_DEFINITE: (R59, R58,),
+        SYMMETRIC: (R41, R42,),
+        UPPER_TRIANGULAR: (R43, R44,),
+        LOWER_TRIANGULAR: (R45, R46,),
+        DIAGONAL: (R47, R48,),
+        REAL_ELEMENTS: (R49, R50,),
+        COMPLEX_ELEMENTS: (R51, R52,),
+        FULLRANK: (R53,),
+        INTEGER_ELEMENTS: (R54,),
+        INVERTIBLE: (R55, R56,),
+        ORTHOGONAL: (R57,),
+        UNITARY: (R58,),
+        POSITIVE_DEFINITE: (R59,),
     },
     MatrixExpr: {
-        INVERTIBLE: (R60, R61, R62,),
-        ORTHOGONAL: (R60, R63, R64, R61,),
-        UNITARY: (R60, R64, R61,),
-        POSITIVE_DEFINITE: (R60, R65, R61,),
-        SINGULAR: (R60, R61, R62,),
-        SYMMETRIC: (R66, R67,),
+        INVERTIBLE: (R60, R61,),
+        SYMMETRIC: (R62, R63,),
+        DIAGONAL: (R64,),
+        ORTHOGONAL: (R65,),
+        UNITARY: (R66,),
+        POSITIVE_DEFINITE: (R67,),
+        SINGULAR: (R68, R69,),
     },
     OneMatrix: {
-        SYMMETRIC: (R12,),
+        SYMMETRIC: (R14,),
         INTEGER_ELEMENTS: (R22,),
         REAL_ELEMENTS: (R22,),
         COMPLEX_ELEMENTS: (R22,),
     },
     Trace: {
         INTEGER_ELEMENTS: (R8,),
-        REAL_ELEMENTS: (R8, R9,),
-        COMPLEX_ELEMENTS: (R8, R9, R10,),
+        REAL_ELEMENTS: (R9,),
+        COMPLEX_ELEMENTS: (R10,),
     },
     Transpose: {
-        INTEGER_ELEMENTS: (R8, R68, R69, R70,),
-        REAL_ELEMENTS: (R8, R9, R69, R70,),
-        COMPLEX_ELEMENTS: (R8, R9, R10, R70,),
-        UPPER_TRIANGULAR: (R71, R72, R6,),
-        DIAGONAL: (R72, R73, R26, R6, R7,),
-        LOWER_TRIANGULAR: (R74, R73, R6,),
-        INVERTIBLE: (R27, R28, R0, R1, R2, R3,),
-        ORTHOGONAL: (R27, R75, R1, R5, R3,),
-        UNITARY: (R27, R1, R2, R5, R3,),
-        FULLRANK: (R27, R28, R0, R2, R4, R3,),
-        SINGULAR: (R27, R28, R0, R1, R2, R3,),
-        SYMMETRIC: (R25, R26, R6,),
-        POSITIVE_DEFINITE: (R28, R76, R1, R3,),
+        INTEGER_ELEMENTS: (R8, R70,),
+        REAL_ELEMENTS: (R9, R71,),
+        COMPLEX_ELEMENTS: (R10, R72,),
+        UPPER_TRIANGULAR: (R73, R74,),
+        LOWER_TRIANGULAR: (R75, R76,),
+        ORTHOGONAL: (R27, R77,),
+        SYMMETRIC: (R25, R26,),
+        POSITIVE_DEFINITE: (R28, R78,),
+        INVERTIBLE: (R0, R1,),
+        UNITARY: (R2, R3,),
+        FULLRANK: (R4, R5,),
+        DIAGONAL: (R6, R7,),
     },
     ZeroMatrix: {
-        INVERTIBLE: (R77, R78,),
-        ORTHOGONAL: (R77, R78,),
-        UNITARY: (R77, R78,),
-        POSITIVE_DEFINITE: (R77, R78, R79,),
-        FULLRANK: (R77,),
-        SINGULAR: (R77, R78,),
+        INVERTIBLE: (R79, R80,),
+        ORTHOGONAL: (R79, R80,),
+        UNITARY: (R79, R80,),
+        POSITIVE_DEFINITE: (R79, R80, R81,),
+        FULLRANK: (R79,),
+        SINGULAR: (R79, R80,),
         INTEGER_ELEMENTS: (R22,),
         REAL_ELEMENTS: (R22,),
         COMPLEX_ELEMENTS: (R22,),
-        SYMMETRIC: (R11, R12,),
-        UPPER_TRIANGULAR: (R11, R13,),
-        LOWER_TRIANGULAR: (R11, R14,),
         DIAGONAL: (R11,),
+        UPPER_TRIANGULAR: (R12,),
+        LOWER_TRIANGULAR: (R13,),
+        SYMMETRIC: (R14,),
     },
 }
 
@@ -440,15 +426,15 @@ SCALAR_DECLARED = {
 
 SCALAR_RULES = {
     Determinant: {
-        REAL: (R80, R81, R82,),
-        COMPLEX: (R80, R81, R82, R83,),
-        POSITIVE: (R80,),
-        INTEGER: (R81,),
+        POSITIVE: (R82,),
+        INTEGER: (R83,),
+        REAL: (R84,),
+        COMPLEX: (R85,),
     },
     Trace: {
-        REAL: (R80, R81, R82,),
-        COMPLEX: (R80, R81, R82, R83,),
-        POSITIVE: (R80,),
-        INTEGER: (R81,),
+        POSITIVE: (R82,),
+        INTEGER: (R83,),
+        REAL: (R84,),
+        COMPLEX: (R85,),
     },
 }

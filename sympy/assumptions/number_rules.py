@@ -35,8 +35,10 @@ rules = []
 ### Sums
 
 rules += [
-    Rule(Q.positive(Sum), Some(Q.positive, xs, others=Q.nonnegative)),
-    Rule(Q.negative(Sum), Some(Q.negative, xs, others=Q.nonpositive)),
+    Rule(Q.positive(Sum), Some(Q.positive, xs, others=Q.nonnegative),
+         also=(Q.zero, Q.nonzero)),
+    Rule(Q.negative(Sum), Some(Q.negative, xs, others=Q.nonpositive),
+         also=(Q.zero, Q.nonzero)),
     Rule(Q.nonnegative(Sum), All(Q.nonnegative, xs)),
     Rule(Q.nonpositive(Sum), All(Q.nonpositive, xs)),
     Rule(Q.zero(Sum), All(Q.zero, xs)),
@@ -75,7 +77,8 @@ rules += [
 
     Rule(Q.integer(Product), All(Q.integer, xs)),
     Rule(Q.even(Product), Some(Q.even, xs, others=Q.integer)),
-    Rule(Q.odd(Product), All(Q.odd, xs)),
+    Rule(Q.odd(Product), All(Q.odd, xs), also=(Q.even,)),
+    Rule(~Q.even(Product), One(Q.irrational, xs, others=(Q.integer, ~Q.zero))),
     Rule(~Q.prime(Product), Some(Q.composite, xs, others=Q.integer)),
 
     Rule(Q.finite(Product), All(Q.finite, xs)),
@@ -91,26 +94,28 @@ for p in (Q.rational, Q.algebraic, Q.complex):
 ### Powers
 
 rules += [
-    Rule(Q.positive(Power), Q.positive(x), Q.real(y)),
+    Rule(Q.positive(Power), Q.positive(x), Q.real(y),
+         also=(Q.negative, Q.nonzero, Q.real, Q.imaginary)),
     Rule(Q.positive(Power), Q.real(x), ~Q.zero(x), Q.even(y)),
     Rule(~Q.negative(Power), Q.real(x), Q.even(y)),
-    Rule(Q.negative(Power), Q.negative(x), Q.odd(y)),
+    Rule(Q.negative(Power), Q.negative(x), Q.odd(y), also=(Q.positive,)),
     Rule(~Q.negative(Power), Q.nonnegative(x), Q.odd(y)),
-    Rule(Q.zero(Power), Q.zero(x), Q.positive(y)),
+    Rule(Q.zero(Power), Q.zero(x), Q.positive(y), also=(Q.nonzero, Q.positive)),
     Rule(Q.nonzero(Power), Q.nonzero(x), Q.real(Power)),
     Rule(~Q.nonzero(Power), ~Q.real(Power)),
-    Rule(Q.positive(Power), Q.zero(y), Q.finite(x)),
+    Rule(Q.positive(Power), Q.zero(y), Q.finite(x), also=(Q.nonzero,)),
 
     Rule(Q.real(Power), Q.real(x), ~Q.zero(x), Q.integer(y)),
     Rule(Q.real(Power), Q.real(x), Q.integer(y), ~Q.negative(y)),
     Rule(Q.real(Power), Q.nonnegative(x), Q.positive(y)),
     Rule(~Q.real(Power), Q.zero(x), Q.negative(y)),
-    Rule(Q.real(Power), Q.imaginary(x), Q.even(y)),
-    Rule(Q.imaginary(Power), Q.imaginary(x), Q.odd(y)),
+    Rule(Q.real(Power), Q.imaginary(x), Q.even(y), also=(Q.imaginary,)),
+    Rule(Q.imaginary(Power), Q.imaginary(x), Q.odd(y), also=(Q.real,)),
     Rule(~Q.imaginary(Power), Q.real(x), Q.real(y), ~Q.rational(y)),
     Rule(~Q.imaginary(Power), Q.real(x), Q.integer(y)),
     Rule(~Q.imaginary(Power), Q.real(x), Q.rational(y), ~Q.integer(2*y)),
-    Rule(Q.imaginary(Power), Q.negative(x), ~Q.integer(y), Q.integer(2*y)),
+    Rule(Q.imaginary(Power), Q.negative(x), ~Q.integer(y), Q.integer(2*y),
+         also=(Q.real,)),
 
     Rule(Q.integer(Power), ~Q.zero(x), Q.finite(x), Q.zero(y)),
     Rule(Q.integer(Power), Q.integer(x), Q.integer(y), ~Q.negative(y)),
@@ -134,7 +139,7 @@ rules += [
     Rule(~Q.rational(Power), Q.prime(x), Q.rational(y), ~Q.integer(y)),
     Rule(Q.algebraic(Power), Q.algebraic(x), Q.rational(y)),
     Rule(~Q.algebraic(Power), Q.complex(x), ~Q.algebraic(x), Q.integer(y),
-         ~Q.zero(y)),
+         ~Q.zero(y), also=(Q.rational,)),
     # The Gelfond-Schneider theorem
     Rule(~Q.algebraic(Power), Q.algebraic(x), ~Q.zero(x), Q.algebraic(y),
          ~Q.rational(y), Q.ne(x, 1)),
@@ -143,13 +148,14 @@ rules += [
     Rule(Q.finite(Power), Q.finite(x), ~Q.zero(x), Q.finite(y)),
     Rule(Q.finite(Power), Q.finite(x), Q.finite(y), ~Q.negative(y)),
     Rule(~Q.finite(Power), Q.zero(x), Q.negative(y)),
-    Rule(~Q.finite(Power), ~Q.finite(x), Q.extended_nonzero(y)),
+    Rule(~Q.finite(Power), ~Q.finite(x), Q.extended_positive(y)),
+    Rule(Q.finite(Power), ~Q.finite(x), Q.extended_negative(y)),
 ]
 
 ### The exponential function and logarithm
 
 rules += [
-    Rule(Q.positive(exp(x)), Q.real(x)),
+    Rule(Q.positive(exp(x)), Q.real(x), also=(Q.real,)),
     Rule(Q.positive(exp(x)), Q.imaginary(x), Q.even(x/(I*pi))),
     Rule(~Q.positive(exp(x)), Q.imaginary(x), ~Q.even(x/(I*pi))),
     Rule(~Q.negative(exp(x)), Q.real(x)),
@@ -175,10 +181,14 @@ rules += [
     Rule(~Q.imaginary(log(x)), Q.positive(x)),
     Rule(Q.complex(log(x))),
     Rule(~Q.finite(log(x)), Q.infinite(x)),
-    Rule(Q.finite(log(x)), ~Q.zero(x)),
+    Rule(Q.finite(log(x)), Q.finite(x), ~Q.zero(x)),
     Rule(~Q.finite(log(x)), Q.zero(x)),
 ]
-rules += Iff(Q.finite(exp(x)), Q.finite(x))
+rules += [
+    Rule(Q.finite(exp(x)), Q.finite(x)),
+    Rule(~Q.finite(exp(x)), Q.positive_infinite(x)),
+    Rule(Q.finite(exp(x)), Q.negative_infinite(x)),
+]
 
 ### Trigonometric functions
 

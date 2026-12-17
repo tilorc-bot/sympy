@@ -24,8 +24,10 @@ rules = []
 
 rules += [
     Rule(~Q.invertible(X), ~Q.square(X)),
+    Rule(Q.invertible(X), Q.fullrank(X), Q.square(X)),
     Rule(~Q.symmetric(X), ~Q.square(X)),
     Rule(Q.symmetric(X), Q.diagonal(X)),
+    Rule(~Q.diagonal(X), ~Q.square(X)),
     Rule(~Q.orthogonal(X), ~Q.invertible(X)),
     Rule(~Q.unitary(X), ~Q.invertible(X)),
     Rule(~Q.positive_definite(X), ~Q.square(X)),

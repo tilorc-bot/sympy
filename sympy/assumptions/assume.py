@@ -353,8 +353,8 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         This uses only the rules of ``number_rules`` and ``matrix_rules`` and the
         registered handlers, not logical inference.
         """
-        from sympy.assumptions.rule_engine import prove
-        return prove(self(*args), assumptions)
+        from sympy.assumptions.rule_engine import decide
+        return decide(self, args, assumptions)
 
     def _eval_refine(self, assumptions):
         # When Predicate is no longer Boolean, delete this method

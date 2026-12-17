@@ -41,11 +41,21 @@ def sign_and_reality(expr):
     return [('real', True)]
 
 
+def _is_far_from_integers(x):
+    """Whether the value of x to 15 digits shows that it is not an integer."""
+    x = x.evalf(15)
+    if getattr(x, '_prec', 1) == 1 or not abs(x) < 10**6:
+        return False
+    return 10**-6 < abs(x) % 1 < 1 - 10**-6
+
+
 def nearest_integer(expr):
     """
     The integer nearest to ``expr`` and whether they are equal, which can be
     ``None``.
     """
+    if _is_far_from_integers(expr.as_real_imag()[0]):
+        return None, False
     try:
         i = int(expr.round())
     except TypeError:

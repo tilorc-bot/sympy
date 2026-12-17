@@ -129,11 +129,20 @@ def _negate(prop):
 
 
 class Rule:
-    """The premises in ``body`` together imply ``head``."""
+    """
+    The premises in ``body`` together imply ``head``.
 
-    def __init__(self, head, *body):
+    The rule is tried when the predicate of ``head`` is asked about, or one of
+    ``also``, which are other predicates that ``head`` decides. If ``x**y`` is
+    positive it is also real:
+
+        Rule(Q.positive(x**y), Q.positive(x), Q.real(y), also=(Q.real,))
+    """
+
+    def __init__(self, head, *body, also=()):
         self.head = head
         self.body = body
+        self.also = also
 
     def __repr__(self):
         return f'Rule({self.head}, {", ".join(map(str, self.body))})'
@@ -261,32 +270,38 @@ class Compiler:
         self.terms = []
         self.constants = []
         self.declared = defaultdict(int)
+        heads = defaultdict(int)
         self.table = defaultdict(lambda: defaultdict(list))
         merged = {}
         for rule in rules:
             cls, key, conclusion, declared = self.compile_rule(rule)
+            for pred in rule.also:
+                if not (conclusion[0] | conclusion[1]) & self.bits[pred]:
+                    raise ValueError(f'{rule} does not decide {pred}')
+                declared |= self.bits[pred]
             self.declared[cls] |= declared
             premises, equalities, across, counted = key
             if counted is None:
                 merged[cls, key, conclusion] = [conclusion]
+                heads[cls, key, conclusion] |= declared
                 continue
             each, others, counts = counted
-            outcomes = merged.setdefault(
-                (cls, (premises, equalities, across, (each, others)), None),
-                [(0, 0)]*4)
+            loop = cls, (premises, equalities, across, (each, others)), None
+            outcomes = merged.setdefault(loop, [(0, 0)]*4)
+            heads[loop] |= declared
             for n in counts:
                 t, f = outcomes[n]
                 outcomes[n] = self.facts.closure(
                     t | conclusion[0], f | conclusion[1])
-        for (cls, key, _), outcomes in merged.items():
-            premises, equalities, across, counted = key
+        for rule, outcomes in merged.items():
+            cls, (premises, equalities, across, counted), _ = rule
             if counted is None:
                 node = ('ACROSS' if across else 'WHEN', premises, equalities,
                         outcomes[0], across)
             else:
                 node = ('COUNT', *counted, premises,
                         self.stop(counted[1], outcomes), tuple(outcomes))
-            for bit in self.goals(cls, node, outcomes):
+            for bit in self.goals(node, outcomes, heads[rule]):
                 self.table[cls][bit].append(node)
         for by_bit in self.table.values():
             for nodes in by_bit.values():
@@ -304,25 +319,18 @@ class Compiler:
             return 2
         return 0
 
-    def goals(self, cls, node, outcomes):
+    def goals(self, node, outcomes, heads):
         """
-        The predicates for which the rule is tried: those which it decides, if
-        there are rules written for them for this class or a superclass. A
-        rule without premises is tried for all that it decides.
+        The predicates for which the rule is tried: those it was written for.
+        A rule without premises is tried for all that it decides.
+
+        Trying each rule for all that follows from it would prove a little
+        more, but asks several times as many questions when there is no proof.
         """
-        true = false = 0
-        for t, f in outcomes:
-            true |= t
-            false |= f
         if node[0] == 'WHEN' and not node[1] and not node[2]:
-            own = -1
-        elif cls is object:
-            own = self.declared[object]
-        else:
-            own = 0
-            for c in cls.__mro__[:-1]:
-                own |= self.declared.get(c, 0)
-        return [bit for bit in self.bits.values() if bit & own & (true | false)]
+            (true, false), = outcomes
+            heads = true | false
+        return [bit for bit in self.bits.values() if bit & heads]
 
     @staticmethod
     def cost(node):

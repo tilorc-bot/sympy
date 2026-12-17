@@ -59,7 +59,7 @@ from sympy.matrices.expressions.matmul import MatMul
 
 
 # Kinds of steps which are not in the generated tables
-HANDLER, OLD_ASSUMPTION, NUMBER = 3, 4, 5
+HANDLER, OLD_ASSUMPTION, NUMBER, SHAPE = 3, 4, 5, 6
 
 COMPARE = {Q.gt: gt, Q.ge: ge, Q.lt: lt, Q.le: le}
 
@@ -384,14 +384,20 @@ class MatrixProver(Prover):
         true, false = self.assumed.get(expr, (0, 0))
         cls = type(expr)
         args = expr.args
-        if issubclass(cls, MatrixExpr):
-            if issubclass(cls, MatMul):
-                args = tuple([a for a in args if a.is_Matrix])
-            rows, cols = expr.shape
-            t, f = self.implied(SQUARE, rows == cols)
-            # The assumptions of the query take precedence.
-            true, false = true | t & ~false, false | f & ~true
+        if issubclass(cls, MatMul):
+            args = tuple([a for a in args if a.is_Matrix])
         return Facts(expr, args, self.steps_for(cls), true, false)
+
+    @classmethod
+    def collect_steps(cls, expr_class, steps):
+        """The shape comes first when the matrix is asked to be square."""
+        if issubclass(expr_class, MatrixExpr):
+            steps[SQUARE].append((SHAPE,))
+        super().collect_steps(expr_class, steps)
+
+    def evaluate(self, bit, facts):
+        rows, cols = facts.expr.shape
+        self.learn(facts, SQUARE, rows == cols)
 
 
 class Query:
@@ -399,30 +405,49 @@ class Query:
 
     def __init__(self, assumptions):
         self.assumptions = assumptions
-        numbers, matrices, self.compared = _read_assumptions(assumptions)
-        self.numbers = NumberProver(self, numbers)
-        self.matrices = MatrixProver(self, matrices)
+        assumed = _read_assumptions(assumptions)
+        self.assumed_numbers, self.assumed_matrices, self.compared = assumed
+        self._numbers = None
+        self._matrices = None
         self.others = {}
+
+    @property
+    def numbers(self):
+        if self._numbers is None:
+            self._numbers = NumberProver(self, self.assumed_numbers)
+        return self._numbers
+
+    @property
+    def matrices(self):
+        if self._matrices is None:
+            self._matrices = MatrixProver(self, self.assumed_matrices)
+        return self._matrices
+
+    def decide(self, pred, args):
+        """Decide a predicate of the arguments."""
+        if len(args) == 1:
+            bit = NumberProver.bits.get(pred)
+            if bit is not None:
+                return self.numbers.ask(bit, self.numbers.facts_of(args[0]))
+            bit = MatrixProver.bits.get(pred)
+            if bit is not None:
+                return self.matrices.ask(bit, self.matrices.facts_of(args[0]))
+            if pred == Q.is_true and not args[0].is_Symbol:
+                return self.prove(args[0])
+        proposition = pred(*args)
+        if proposition not in self.others:
+            self.others[proposition] = None
+            if type(pred).eval is Predicate.eval:
+                value = self._call_dispatcher(pred, args)
+            else:
+                value = proposition._eval_ask(self.assumptions)
+            self.others[proposition] = None if value is None else bool(value)
+        return self.others[proposition]
 
     def prove(self, proposition):
         """Decide a proposition, which may be built from several predicates."""
         if isinstance(proposition, AppliedPredicate):
-            pred, args = proposition.function, proposition.arguments
-            if len(args) == 1:
-                for prover in (self.numbers, self.matrices):
-                    bit = prover.bits.get(pred)
-                    if bit is not None:
-                        return prover.ask(bit, prover.facts_of(args[0]))
-            if pred == Q.is_true and not args[0].is_Symbol:
-                return self.prove(args[0])
-            if proposition not in self.others:
-                self.others[proposition] = None
-                if type(pred).eval is Predicate.eval:
-                    value = self._call_dispatcher(pred, args)
-                else:
-                    value = proposition._eval_ask(self.assumptions)
-                self.others[proposition] = None if value is None else bool(value)
-            return self.others[proposition]
+            return self.decide(proposition.function, proposition.arguments)
         if isinstance(proposition, (bool, BooleanTrue, BooleanFalse)):
             return bool(proposition)
         if isinstance(proposition, Not):
@@ -548,18 +573,27 @@ def _number_facts(number):
 _current: ContextVar[Query | None] = ContextVar('query', default=None)
 
 
+def _in_query(assumptions, method, *args):
+    query = _current.get()
+    if query is not None and (query.assumptions is assumptions
+                              or query.assumptions == assumptions):
+        return getattr(query, method)(*args)
+    query = Query(assumptions)
+    token = _current.set(query)
+    try:
+        return getattr(query, method)(*args)
+    finally:
+        _current.reset(token)
+
+
 def prove(proposition, assumptions=True):
     """
     Decide a proposition from the rules, the handlers and the assumptions, as
     ``True``, ``False`` or ``None``.
     """
-    query = _current.get()
-    if query is not None and (query.assumptions is assumptions
-                              or query.assumptions == assumptions):
-        return query.prove(proposition)
-    query = Query(assumptions)
-    token = _current.set(query)
-    try:
-        return query.prove(proposition)
-    finally:
-        _current.reset(token)
+    return _in_query(assumptions, 'prove', proposition)
+
+
+def decide(pred, args, assumptions=True):
+    """Like ``prove``, for ``pred(*args)``."""
+    return _in_query(assumptions, 'decide', pred, args)

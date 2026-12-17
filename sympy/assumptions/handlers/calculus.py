@@ -9,6 +9,7 @@ from __future__ import annotations
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
 from sympy.core import Add, Pow
+from sympy.functions import log
 
 from ..predicates.calculus import (FinitePredicate, InfinitePredicate,
     PositiveInfinitePredicate, NegativeInfinitePredicate)
@@ -60,3 +61,8 @@ def _(expr, assumptions):
             return True
         if _ask_recursive(Q.finite(expr.exp), assumptions) is False:
             return False
+
+@FinitePredicate.register(log)
+def _(expr, assumptions):
+    if _ask_recursive(~Q.zero(expr.args[0]), assumptions):
+        return True
