@@ -13,9 +13,11 @@ from sympy.assumptions.assume import Predicate
 from sympy.assumptions.facts import get_known_facts_keys
 from sympy.assumptions.rule_compiler import (Rule, matrix_rules_source,
     number_rules_source)
+from sympy.assumptions.rule_engine import Query
 from sympy.assumptions.relation.binrel import BinaryRelation
 from sympy.core import Add, Eq, Expr, Symbol, Wild, symbols
 from sympy.core.cache import clear_cache
+from sympy.functions.elementary.exponential import exp
 from sympy.matrices.expressions import MatrixSymbol, Trace
 from sympy.testing.pytest import raises
 
@@ -124,3 +126,11 @@ def test_relations():
     x, y = symbols('x y')
     assert _ask_recursive(Eq(x, x, evaluate=False)) is True
     assert _ask_recursive(x > y, x > y) is True
+
+
+def test_terms_of_a_finite_sum_are_not_looked_at_again():
+    e = Add(*symbols('u:50', positive=True))
+    for _ in range(2):
+        query = Query(True)
+        assert query.prove(Q.zero(exp(e))) is False
+        assert len(query.numbers.facts) < 5

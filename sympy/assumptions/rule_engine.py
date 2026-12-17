@@ -37,7 +37,7 @@ from sympy.assumptions.assume import AppliedPredicate, Predicate, steps_cache
 from sympy.assumptions.cnf import CNF
 from sympy.assumptions.matrix_rules_generated import SQUARE
 from sympy.assumptions.number_rules_generated import (ACROSS, COMMUTATIVE,
-    CONSTANTS, COUNT, PRIME, TERMS, WHEN, ZERO)
+    CONSTANTS, COUNT, FINITE, PRIME, TERMS, WHEN, ZERO)
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
 from sympy.core.add import Add
 from sympy.core.cache import cacheit
@@ -323,7 +323,7 @@ class NumberProver(Prover):
 
     # Those which are looked up first for a sum, product or power. The value is
     # cached on the expression. Whether a product is zero is decided from its
-    # factors.
+    # factors, and whether a sum is finite is also looked up first.
     compound_old_assumptions = (
         'zero', 'nonnegative', 'nonpositive', 'irrational', 'transcendental',
         'odd', 'composite')
@@ -374,6 +374,7 @@ class NumberProver(Prover):
                     steps[cls.names[name]].insert(
                         0, (OLD_ASSUMPTION, 'is_' + name))
             if issubclass(expr_class, Add):
+                steps[FINITE].insert(0, (OLD_ASSUMPTION, 'is_finite'))
                 steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
         elif expr_class not in PLAIN_SYMBOLS:
             for name in cls.old_assumptions:
@@ -625,7 +626,7 @@ def _read_alternatives(clause, numbers):
 
 def _symbol_facts(symbol):
     true = false = 0
-    for name, value in symbol._assumptions.copy().items():
+    for name, value in symbol._assumptions.items():
         bit = NumberProver.names.get(name)
         if bit is not None and value is not None:
             t, f = NumberProver.implied(bit, value)
