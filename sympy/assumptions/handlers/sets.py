@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
-from sympy.core import Add, Mul, Pow, S, Symbol
+from sympy.core import Mul, Pow, S
 from sympy.core.numbers import AlgebraicNumber, I, pi
 from sympy.core.logic import fuzzy_bool
 from sympy.core.relational import Eq
@@ -34,20 +34,11 @@ __all__ = [
 @IntegerPredicate.register(Mul)
 def _(expr, assumptions):
     """
-    * Even/2             -> Integer
-    * Odd/2              -> !Integer
-    * Integer*Irrational -> !Integer
+    * Even/2 -> Integer
+    * Odd/2  -> !Integer
     """
     if expr.args[0].is_Rational and expr.args[0].q == 2:
         return _ask_recursive(Q.even(2*expr), assumptions)
-    irrational = 0
-    for arg in expr.args:
-        if _ask_recursive(Q.irrational(arg), assumptions):
-            irrational += 1
-        elif not _ask_recursive(Q.integer(arg), assumptions):
-            return None
-    if irrational == 1:
-        return False
 
 @IntegerPredicate.register(MatrixElement)
 def _(expr, assumptions):
@@ -59,12 +50,24 @@ def _(expr, assumptions):
 def _is_exp(expr):
     return isinstance(expr, exp) or expr.is_Pow and expr.base is S.Exp1
 
+def _integer_self_power(expr, assumptions):
+    """
+    * Integer**itself -> Rational, since 0**0 is 1
+    """
+    if expr.base == expr.exp and _ask_recursive(Q.integer(expr.base), assumptions):
+        return True
+
+RationalPredicate.register(Pow)(_integer_self_power)
+ComplexPredicate.register(Pow)(_integer_self_power)
+
 @RealPredicate.register(Pow)
 def _(expr, assumptions):
     """
-    * b**Imaginary -> Real if log(b) is imaginary and b != 0
-                      and exponent != integer multiple of I*pi/log(b)
+    * Integer**itself -> Real
+    * b**Imaginary    -> Real if log(b) is imaginary
     """
+    if _integer_self_power(expr, assumptions):
+        return True
     if _is_exp(expr.base):
         if _ask_recursive(Q.imaginary(expr.base.exp), assumptions):
             if _ask_recursive(Q.imaginary(expr.exp), assumptions):
@@ -78,12 +81,10 @@ def _(expr, assumptions):
             return _ask_recursive(Q.real((S.NegativeOne**i)**expr.exp), assumptions)
         return
 
-    if _ask_recursive(Q.imaginary(expr.exp), assumptions):
-        # I**i -> real, log(I) is imag;
-        # (2*I)**i -> complex, log(2*I) is not imag
-        imlog = _ask_recursive(Q.imaginary(log(expr.base)), assumptions)
-        if imlog or expr.base.is_number:
-            return imlog
+    if (_ask_recursive(Q.imaginary(expr.exp), assumptions)
+            and _ask_recursive(Q.imaginary(log(expr.base)), assumptions)):
+        # I**I is exp(-pi/2)
+        return True
 
 @RealPredicate.register(MatrixElement)
 def _(expr, assumptions):
@@ -92,41 +93,55 @@ def _(expr, assumptions):
 
 # HermitianPredicate
 
+def _hermitian_product(expr, assumptions):
+    """
+    Whether a product of hermitian and antihermitian factors, of which at most
+    one does not commute, is hermitian (True) or antihermitian (False), unless
+    it is zero. A factor which is both is zero and counts as hermitian.
+    """
+    hermitian = True
+    noncommutative = 0
+    for arg in expr.args:
+        if _ask_recursive(Q.hermitian(arg), assumptions):
+            pass
+        elif _ask_recursive(Q.antihermitian(arg), assumptions):
+            hermitian = not hermitian
+        else:
+            return None
+        if not _ask_recursive(Q.commutative(arg), assumptions):
+            noncommutative += 1
+            if noncommutative > 1:
+                return None
+    return hermitian
+
 @HermitianPredicate.register(Mul)
 def _(expr, assumptions):
     """
     As long as there is at most only one noncommutative term:
 
     * Hermitian*Hermitian         -> Hermitian
-    * Hermitian*Antihermitian     -> !Hermitian
+    * Hermitian*Antihermitian     -> !Hermitian, if not zero
     * Antihermitian*Antihermitian -> Hermitian
     """
     if expr.is_number:
         return None
-    nccount = 0
-    result = True
-    for arg in expr.args:
-        if _ask_recursive(Q.antihermitian(arg), assumptions):
-            result = result ^ True
-        elif not _ask_recursive(Q.hermitian(arg), assumptions):
-            break
-        if _ask_recursive(~Q.commutative(arg), assumptions):
-            nccount += 1
-            if nccount > 1:
-                break
-    else:
-        return result
+    hermitian = _hermitian_product(expr, assumptions)
+    if hermitian or hermitian is False and _ask_recursive(
+            ~Q.zero(expr), assumptions):
+        return hermitian
 
 @HermitianPredicate.register(Pow)
 def _(expr, assumptions):
     """
-    * Hermitian**Integer -> Hermitian
+    * Hermitian**Integer -> Hermitian, if not 0**Negative
     """
     if expr.is_number:
         return None
-    if _ask_recursive(Q.hermitian(expr.base), assumptions):
-        if _ask_recursive(Q.integer(expr.exp), assumptions):
-            return True
+    if (_ask_recursive(Q.hermitian(expr.base), assumptions)
+            and _ask_recursive(Q.integer(expr.exp), assumptions)
+            and _ask_recursive(~Q.zero(expr.base) | ~Q.negative(expr.exp),
+                               assumptions)):
+        return True
 
 @HermitianPredicate.register(MatrixBase)
 def _(mat, assumptions):
@@ -153,46 +168,10 @@ def _(expr, assumptions):
 
 # ImaginaryPredicate
 
-@ImaginaryPredicate.register(Add)
-def _(expr, assumptions):
-    """
-    * Imaginary + Imaginary -> Imaginary
-    * Imaginary + Complex   -> ?
-    * Imaginary + Real      -> !Imaginary
-    """
-    reals = 0
-    for arg in expr.args:
-        if _ask_recursive(Q.imaginary(arg), assumptions):
-            pass
-        elif _ask_recursive(Q.real(arg), assumptions):
-            reals += 1
-        else:
-            return None
-    if reals == 0:
-        return True
-    if reals in (1, len(expr.args)):
-        # two reals could sum 0 thus giving an imaginary
-        return False
-
-@ImaginaryPredicate.register(Mul)
-def _(expr, assumptions):
-    """
-    * Real*Imaginary      -> Imaginary
-    * Imaginary*Imaginary -> Real
-    """
-    result = False
-    for arg in expr.args:
-        if _ask_recursive(Q.imaginary(arg), assumptions):
-            result = result ^ True
-        elif not _ask_recursive(Q.real(arg), assumptions):
-            return None
-    return result
-
 @ImaginaryPredicate.register(Pow)
 def _(expr, assumptions):
     """
-    * b**Imaginary -> !Imaginary if exponent is an integer
-                      multiple of I*pi/log(b)
+    * b**Imaginary -> !Imaginary if log(b) is imaginary
     """
     if _is_exp(expr.base):
         if _ask_recursive(Q.imaginary(expr.base.exp), assumptions):
@@ -202,81 +181,57 @@ def _(expr, assumptions):
             if _ask_recursive(Q.integer(2*i), assumptions):
                 return _ask_recursive(Q.imaginary((S.NegativeOne**i)**expr.exp), assumptions)
 
-    if _ask_recursive(Q.imaginary(expr.exp), assumptions):
-        imlog = _ask_recursive(Q.imaginary(log(expr.base)), assumptions)
-        if imlog is not None:
-            # I**i -> real; (2*I)**i -> complex ==> not imaginary
-            return False
-
-    # Negative**(Integer/2) -> Imaginary
-    if (_ask_recursive(Q.negative(expr.base), assumptions)
-            and _ask_recursive(Q.integer(2*expr.exp), assumptions)
-            and not _ask_recursive(Q.integer(expr.exp), assumptions)):
-        return True
+    if (_ask_recursive(Q.imaginary(expr.exp), assumptions)
+            and _ask_recursive(Q.imaginary(log(expr.base)), assumptions)):
+        return False
 
 @ImaginaryPredicate.register(log)
 def _(expr, assumptions):
     x = expr.args[0]
     if _is_exp(x) and x.exp in [I, -I]:
         return True
-    if (_ask_recursive(Q.real(x), assumptions) is not True
-            and _ask_recursive(Q.imaginary(x), assumptions) is False):
-        return False
 
 
 # AntihermitianPredicate
-
-@AntihermitianPredicate.register(Symbol)
-def _(expr, assumptions):
-    """
-    * Real -> !Antihermitian
-    """
-    if (_ask_recursive(Q.real(expr), assumptions)
-            and not _ask_recursive(Q.zero(expr), assumptions)):
-        return False
 
 @AntihermitianPredicate.register(Mul)
 def _(expr, assumptions):
     """
     As long as there is at most only one noncommutative term:
 
-    * Hermitian*Hermitian         -> !Antihermitian
+    * Hermitian*Hermitian         -> !Antihermitian, if not zero
     * Hermitian*Antihermitian     -> Antihermitian
-    * Antihermitian*Antihermitian -> !Antihermitian
+    * Antihermitian*Antihermitian -> !Antihermitian, if not zero
     """
     if expr.is_number:
         return None
-    nccount = 0
-    result = False
-    for arg in expr.args:
-        if _ask_recursive(Q.antihermitian(arg), assumptions):
-            result = result ^ True
-        elif not _ask_recursive(Q.hermitian(arg), assumptions):
-            break
-        if _ask_recursive(~Q.commutative(arg), assumptions):
-            nccount += 1
-            if nccount > 1:
-                break
-    else:
-        return result
+    hermitian = _hermitian_product(expr, assumptions)
+    if hermitian is False:
+        return True
+    if hermitian and _ask_recursive(~Q.zero(expr), assumptions):
+        return False
 
 @AntihermitianPredicate.register(Pow)
 def _(expr, assumptions):
     """
-    * Hermitian**Integer  -> !Antihermitian
-    * Antihermitian**Even -> !Antihermitian
-    * Antihermitian**Odd  -> Antihermitian
+    * Hermitian**Integer  -> !Antihermitian, if the base is not zero
+    * Antihermitian**Even -> !Antihermitian, if the base is not zero
+    * Antihermitian**Odd  -> Antihermitian, if not 0**Negative
     """
     if expr.is_number:
         return None
-    if _ask_recursive(Q.hermitian(expr.base), assumptions):
-        if _ask_recursive(Q.integer(expr.exp), assumptions):
+    base, exp = expr.base, expr.exp
+    if _ask_recursive(Q.hermitian(base), assumptions):
+        if (_ask_recursive(Q.integer(exp), assumptions)
+                and _ask_recursive(~Q.zero(base), assumptions)):
             return False
-    elif _ask_recursive(Q.antihermitian(expr.base), assumptions):
-        if _ask_recursive(Q.even(expr.exp), assumptions):
-            return False
-        elif _ask_recursive(Q.odd(expr.exp), assumptions):
-            return True
+    elif _ask_recursive(Q.antihermitian(base), assumptions):
+        if _ask_recursive(Q.even(exp), assumptions):
+            if _ask_recursive(~Q.zero(base), assumptions):
+                return False
+        elif _ask_recursive(Q.odd(exp), assumptions):
+            if _ask_recursive(~Q.zero(base) | Q.positive(exp), assumptions):
+                return True
 
 @AntihermitianPredicate.register(MatrixBase)
 def _(mat, assumptions):

@@ -9,7 +9,6 @@ from __future__ import annotations
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
 from sympy.core import Add, Pow
-from sympy.functions import log
 
 from ..predicates.calculus import (FinitePredicate, InfinitePredicate,
     PositiveInfinitePredicate, NegativeInfinitePredicate)
@@ -49,20 +48,14 @@ def _(expr, assumptions):
 
     * Abs()>=1 ** Negative -> Bounded
 
-    * Abs()>=1 ** Unbounded -> Unbounded
+    * Abs()>1 ** Unbounded -> Unbounded
     """
     if not expr.base.is_number:
         return None
     size = abs(expr.base)
     if (size <= 1) == True and _ask_recursive(Q.extended_positive(expr.exp), assumptions):
         return True
-    if (size >= 1) == True:
-        if _ask_recursive(Q.extended_negative(expr.exp), assumptions):
-            return True
-        if _ask_recursive(Q.finite(expr.exp), assumptions) is False:
-            return False
-
-@FinitePredicate.register(log)
-def _(expr, assumptions):
-    if _ask_recursive(~Q.zero(expr.args[0]), assumptions):
+    if (size >= 1) == True and _ask_recursive(Q.extended_negative(expr.exp), assumptions):
         return True
+    if (size > 1) == True and _ask_recursive(Q.finite(expr.exp), assumptions) is False:
+        return False
