@@ -619,6 +619,25 @@ DECLARED = {
     tan: ALGEBRAIC|RATIONAL,
 }
 
+ARITY = {
+    Abs: 1,
+    Pow: 2,
+    acos: 1,
+    acot: 1,
+    asin: 1,
+    atan: 1,
+    cos: 1,
+    cot: 1,
+    exp: 1,
+    factorial: 1,
+    im: 1,
+    log: 1,
+    re: 1,
+    sign: 1,
+    sin: 1,
+    tan: 1,
+}
+
 RULES = {
     Abs: {
         EXTENDED_REAL: (R0,),

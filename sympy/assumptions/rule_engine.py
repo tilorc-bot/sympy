@@ -90,6 +90,9 @@ class Prover:
 
     #: Classes whose rules are not used for their subclasses.
     not_inherited: tuple[type, ...] = ()
+    #: The number of arguments of the patterns of each class with rules,
+    #: unless it can have any number of them.
+    arity: dict[type, int] = {}
 
     def __init__(self, query, assumed):
         self.query = query
@@ -225,25 +228,35 @@ class Prover:
         return None if value is None else bool(value)
 
     @classmethod
-    def steps_for(cls, expr_class, rules_of=None):
+    def steps_for(cls, expr_class, rules_of=None, nargs=None):
         """
         For each predicate, what to try in order to decide it for expressions
         of the class. The rules of ``rules_of``, if it is given, take the
         place of those of the class itself.
+
+        If ``nargs`` is given, the rules of a class whose patterns have
+        another number of arguments, such as those for ``log(x)`` when the
+        expression is ``log(x, b)``, are left out.
         """
         by_prover = steps_cache.get(expr_class)
         if by_prover is None:
             by_prover = steps_cache[expr_class] = {}
-        steps = by_prover.get((cls, rules_of))
+        steps = by_prover.get((cls, rules_of, nargs))
         if steps is None:
-            steps = {bit: [] for bit in cls.bits.values()}
-            cls.collect_steps(expr_class, steps, rules_of or expr_class)
-            steps = {bit: tuple(s) for bit, s in steps.items() if s}
-            by_prover[cls, rules_of] = steps
+            classes = (rules_of or expr_class,) + expr_class.__mro__[1:]
+            if nargs is not None and all(
+                    cls.arity.get(c, nargs) == nargs for c in classes):
+                steps = cls.steps_for(expr_class, rules_of)
+            else:
+                steps = {bit: [] for bit in cls.bits.values()}
+                cls.collect_steps(
+                    expr_class, steps, rules_of or expr_class, nargs)
+                steps = {bit: tuple(s) for bit, s in steps.items() if s}
+            by_prover[cls, rules_of, nargs] = steps
         return steps
 
     @classmethod
-    def collect_steps(cls, expr_class, steps, rules_of):
+    def collect_steps(cls, expr_class, steps, rules_of, nargs=None):
         """
         Add the handlers and rules of the class and its superclasses to
         ``steps``, with the rules of ``rules_of`` for the class itself. For
@@ -271,8 +284,10 @@ class Prover:
             if not general:
                 handled |= found
                 specific |= found
-                if c not in cls.not_inherited:
-                    rules_class = rules_of if c is expr_class else c
+                rules_class = rules_of if c is expr_class else c
+                if c not in cls.not_inherited and (
+                        nargs is None
+                        or cls.arity.get(rules_class, nargs) == nargs):
                     specific |= cls.declared.get(rules_class, 0)
                     for bit, rules in cls.rules.get(rules_class, {}).items():
                         steps[bit].extend(rules)
@@ -292,6 +307,7 @@ class NumberProver(Prover):
     deduced = number_tables.DEDUCED
     declared = {**number_tables.DECLARED, **matrix_tables.SCALAR_DECLARED}
     rules = {**number_tables.RULES, **matrix_tables.SCALAR_RULES}
+    arity = {**number_tables.ARITY, **matrix_tables.SCALAR_ARITY}
 
     # The predicates of an expression which are looked up as
     # ``expr.is_<name>`` if there is no rule for its class.
@@ -329,17 +345,18 @@ class NumberProver(Prover):
         elif cls is Pow and isinstance(expr.args[0], Exp1):
             return Facts(expr, expr.args[1:], self.steps_for(exp), true, false)
         else:
-            return Facts(expr, expr.args, self.steps_for(cls), true, false)
+            return Facts(expr, expr.args,
+                         self.steps_for(cls, None, len(expr.args)), true, false)
         # The assumptions of the query take precedence.
         return Facts(expr, expr.args, self.steps_for(cls),
                      true | t & ~false, false | f & ~true)
 
     @classmethod
-    def collect_steps(cls, expr_class, steps, rules_of):
+    def collect_steps(cls, expr_class, steps, rules_of, nargs=None):
         """
         Last come the rules about predicates of the same object.
         """
-        super().collect_steps(expr_class, steps, rules_of)
+        super().collect_steps(expr_class, steps, rules_of, nargs)
         if not issubclass(expr_class, MatrixExpr):
             for bit, rules in cls.rules[object].items():
                 steps[bit].extend(rules)
@@ -389,6 +406,7 @@ class MatrixProver(Prover):
     deduced = matrix_tables.DEDUCED
     declared = matrix_tables.DECLARED
     rules = matrix_tables.RULES
+    arity = matrix_tables.ARITY
     # MatMul is a subclass of Mul, whose rules are for a number times a matrix.
     not_inherited = (Mul,)
 
@@ -414,12 +432,13 @@ class MatrixProver(Prover):
                     return Facts(expr, (coeff, product),
                                  self.steps_for(cls, Mul), true, false)
             args = matrices
-        return Facts(expr, args, self.steps_for(cls), true, false)
+        return Facts(expr, args, self.steps_for(cls, None, len(args)), true,
+                     false)
 
     @classmethod
-    def collect_steps(cls, expr_class, steps, rules_of):
+    def collect_steps(cls, expr_class, steps, rules_of, nargs=None):
         """Whether a matrix expression is square is seen from its shape."""
-        super().collect_steps(expr_class, steps, rules_of)
+        super().collect_steps(expr_class, steps, rules_of, nargs)
         if issubclass(expr_class, MatrixExpr):
             steps[SQUARE].append((SHAPE,))
 

@@ -2860,3 +2860,9 @@ def test_numbers_with_an_infinity_are_not_evaluated():
     for pred in (Q.real, Q.hermitian, Q.nonzero, Q.nonnegative):
         assert _ask_recursive(pred(v)) is None
     assert _ask_recursive(Q.positive(pi - 3)) is True
+
+
+def test_logarithm_with_a_base():
+    assert _ask_recursive(
+        Q.positive(log(x, S.Half, evaluate=False)), Q.positive(x - 1)) is None
+    assert _ask_recursive(Q.positive(log(x)), Q.positive(x - 1)) is True
