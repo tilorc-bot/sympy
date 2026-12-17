@@ -17,7 +17,8 @@ from sympy.core.singleton import S
 from sympy.core.power import Pow
 from sympy.core.symbol import Str, symbols, Symbol
 from sympy.functions.combinatorial.factorials import factorial
-from sympy.functions.elementary.complexes import (Abs, im, re, sign)
+from sympy.functions.elementary.complexes import (Abs, conjugate, im, re,
+    sign)
 from sympy.functions.elementary.exponential import (exp, log)
 from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.miscellaneous import sqrt
@@ -2807,3 +2808,14 @@ def test_answers_which_hold_for_infinite_arguments():
     assert _ask_recursive(Q.imaginary(re(x))) is False
     assert _ask_recursive(Q.negative_infinite(log(x))) is False
     assert _ask_recursive(Q.complex(exp(x))) is None
+
+
+def test_positive_powers_of_infinite_numbers():
+    for e in (Abs(x)**2, re(x*conjugate(x)), x**2, x**y):
+        for pred in (Q.positive, Q.negative, Q.zero, Q.nonzero, Q.real,
+                     Q.imaginary, Q.complex, Q.integer, Q.rational, Q.even):
+            assert _ask_recursive(pred(e), Q.infinite(x) & Q.positive(y)) is False
+            assert ask(pred(e), Q.positive_infinite(x) & Q.positive(y)) is False
+    d = Symbol('d', commutative=False)
+    assert _ask_recursive(Q.nonzero(d**2)) is False
+    assert _ask_recursive(Q.extended_nonnegative(Abs(x)**3), Q.infinite(x)) is True
