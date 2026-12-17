@@ -641,24 +641,11 @@ def _ask_single_fact(key, local_facts):
 
 def _ask_recursive(proposition, assumptions=True):
     """
-    Answers query by relying only on recursive handlers and `_ask_single_fact`
-    and avoiding expensive SAT solver queries.
+    Answers query by relying only on the rules of ``sympy.assumptions.rules``
+    and recursive handlers, avoiding expensive SAT solver queries.
     """
-    if isinstance(proposition, AppliedPredicate):
-        key, args = proposition.function, proposition.arguments
-    else:
-        key, args = Q.is_true, (proposition,)
-
-    assump_cnf = CNF.from_prop(assumptions)
-    local_facts = _extract_all_facts(assump_cnf, args)
-
-    res = _ask_single_fact(key, local_facts)
-    if res is not None:
-        return res
-
-    res = key(*args)._eval_ask(assumptions)
-    if res is not None:
-        return bool(res)
+    from sympy.assumptions.rule_engine import prove
+    return prove(proposition, assumptions)
 
 
 from sympy.assumptions.ask_generated import (get_all_known_facts,

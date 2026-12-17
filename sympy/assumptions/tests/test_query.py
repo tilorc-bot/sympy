@@ -1106,7 +1106,7 @@ def test_bounded():
     assert _ask_recursive(Q.finite(a), Q.finite(z)) is None
     assert _ask_recursive(Q.finite(a), ~Q.finite(z)) is None
     assert _ask_recursive(Q.finite(a), ~Q.finite(z) & Q.extended_nonzero(x)
-        & Q.extended_nonzero(y) & Q.extended_nonzero(z)) is None
+        & Q.extended_nonzero(y) & Q.extended_nonzero(z)) is False
     assert _ask_recursive(Q.finite(a), Q.extended_nonzero(x) & ~Q.finite(y)
         & Q.extended_nonzero(y) & ~Q.finite(z)
         & Q.extended_nonzero(z)) is False
@@ -1941,9 +1941,9 @@ def test_prime():
     assert _ask_recursive(Q.prime(2**x), Q.integer(x)) is None
     assert _ask_recursive(Q.prime(p**x), Q.prime(p) & Q.integer(x)) is None
 
-    # Ideally, these should return True since the base is prime and the exponent is one,
-    # but currently, they return None.
-    assert _ask_recursive(Q.prime(x**y), Q.prime(x) & Q.eq(y,1)) is None
+    assert _ask_recursive(Q.prime(x**y), Q.prime(x) & Q.eq(y,1)) is True
+    # Ideally, this should return True since the base is prime and the exponent is one,
+    # but currently, it returns None.
     assert _ask_recursive(Q.prime(x**y), Q.prime(x) & Q.integer(y) & Q.gt(y,0) & Q.lt(y,2)) is None
 
     assert _ask_recursive(Q.prime(Pow(x,1, evaluate=False)), Q.prime(x)) is True
@@ -1998,7 +1998,7 @@ def test_positive():
     assert _ask_recursive(Q.positive(x**2), Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y), Q.even(y) & Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y),Q.zero(x)) is None
-    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is None
+    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is False
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.even(y)) is None
 
     # logarithm
@@ -2412,18 +2412,12 @@ def test_issue_7246():
     assert _ask_recursive(Q.positive(acos(Rational(1, 7)))) is True
     assert _ask_recursive(Q.positive(acos(x)), Q.nonnegative(x + 1) & Q.nonpositive(x - 1)) is True
     assert _ask_recursive(Q.positive(acos(x)), Q.nonnegative(x - 1)) is None
+    assert _ask_recursive(Q.positive(acos(x)), Q.zero(x)) is True
 
     assert _ask_recursive(Q.positive(acot(x)), Q.positive(x)) is True
     assert _ask_recursive(Q.positive(acot(x)), Q.real(x)) is True
     assert _ask_recursive(Q.positive(acot(x)), Q.imaginary(x)) is False
     assert _ask_recursive(Q.positive(acot(x))) is None
-
-
-@XFAIL
-def test_issue_7246_failing():
-    #Move this test to test_issue_7246 once
-    #the new assumptions module is improved.
-    assert _ask_recursive(Q.positive(acos(x)), Q.zero(x)) is True
 
 
 def test_check_old_assumption():
@@ -2605,11 +2599,11 @@ def test_radical_root_evalf_prec():
     from sympy.polys.polyroots import roots
     y = Symbol('y')
     r = roots(y**4 + y + 1, y, multiple=True)[0]
-    assert ask(Q.real(r)) is None
-    assert ask(Q.positive(r)) is None
-    assert ask(Q.negative(r)) is None
-    assert ask(Q.imaginary(r)) is None
-    assert ask(Q.nonzero(r)) is None
+    assert ask(Q.real(r)) is False
+    assert ask(Q.positive(r)) is False
+    assert ask(Q.negative(r)) is False
+    assert ask(Q.imaginary(r)) is False
+    assert ask(Q.nonzero(r)) is False
 
     r_pos = roots(y**4 - y - 1, y, multiple=True)[3]
     assert ask(Q.real(r_pos)) is True

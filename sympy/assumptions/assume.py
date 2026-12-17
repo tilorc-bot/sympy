@@ -169,6 +169,11 @@ class AppliedPredicate(Boolean):
         return set()
 
 
+# What ``rule_engine`` has collected for each class of expressions. It is emptied
+# when a handler is registered.
+steps_cache: dict[type, dict] = {}
+
+
 class PredicateMeta(type):
     def __new__(cls, clsname, bases, dct):
         # If handler is not defined, assign empty dispatcher.
@@ -235,7 +240,8 @@ class Predicate(Boolean, metaclass=PredicateMeta):
     unevaluated. To obtain the truth value of applied predicate, use the
     function ``ask``.
 
-    Evaluation of predicate is done by multiple dispatching. You can
+    Evaluation of predicate is done by the rules in
+    ``sympy.assumptions.rules`` and by multiple dispatching. You can
     register new handler to the predicate to support new types.
 
     Every predicate in SymPy can be accessed via the property of ``Q``.
@@ -318,7 +324,12 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         """
         if cls.handler is None:
             raise TypeError(f"{type(cls)} cannot be dispatched.")
-        return cls.handler.register(*types, **kwargs)
+        add = cls.handler.register(*types, **kwargs)
+        def register(func):
+            func = add(func)
+            steps_cache.clear()
+            return func
+        return register
 
     @classmethod
     def register_many(cls, *types, **kwargs):
@@ -339,14 +350,11 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         """
         Evaluate ``self(*args)`` under the given assumptions.
 
-        This uses only direct resolution methods, not logical inference.
+        This uses only the rules of ``sympy.assumptions.rules`` and the
+        registered handlers, not logical inference.
         """
-        result = None
-        try:
-            result = self.handler(*args, assumptions=assumptions)
-        except NotImplementedError:
-            pass
-        return result
+        from sympy.assumptions.rule_engine import prove
+        return prove(self(*args), assumptions)
 
     def _eval_refine(self, assumptions):
         # When Predicate is no longer Boolean, delete this method

@@ -44,7 +44,6 @@ def test_singular():
     assert _ask_recursive(Q.singular(X), Q.invertible(X)) is False
     assert ask(Q.singular(X), ~Q.invertible(X)) is True
 
-@XFAIL
 def test_invertible_fullrank():
     assert _ask_recursive(Q.invertible(X), Q.fullrank(X)) is True
 
@@ -229,10 +228,10 @@ def test_MatrixSlice():
     assert _ask_recursive(Q.orthogonal(B), Q.orthogonal(X)) is True
     assert _ask_recursive(Q.upper_triangular(B), Q.upper_triangular(X)) is True
 
-    assert _ask_recursive(Q.symmetric(C), Q.symmetric(X)) is None
-    assert _ask_recursive(Q.invertible(C), Q.invertible(X)) is None
-    assert _ask_recursive(Q.diagonal(C), Q.diagonal(X)) is None
-    assert _ask_recursive(Q.orthogonal(C), Q.orthogonal(X)) is None
+    assert _ask_recursive(Q.symmetric(C), Q.symmetric(X)) is False
+    assert _ask_recursive(Q.invertible(C), Q.invertible(X)) is False
+    assert _ask_recursive(Q.diagonal(C), Q.diagonal(X)) is False
+    assert _ask_recursive(Q.orthogonal(C), Q.orthogonal(X)) is False
     assert _ask_recursive(Q.upper_triangular(C), Q.upper_triangular(X)) is None
 
 def test_det_trace_positive():
@@ -291,12 +290,7 @@ def test_matrix_element_sets_determinant_trace():
 
 
 # https://github.com/sympy/sympy/pull/30175
-@XFAIL
-def test_queries_require_satask():
-    """
-    Queries that `ask` only answers through `satask`. `_ask_recursive`
-    returns None for every assertion below.
-    """
+def test_two_assumptions_about_one_matrix():
     assert _ask_recursive(Q.diagonal(X),
         Q.lower_triangular(X) & Q.upper_triangular(X)) is True
     assert _ask_recursive(Q.invertible(X), Q.fullrank(X) & Q.square(X)) is True
