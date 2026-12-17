@@ -47,19 +47,12 @@ from sympy.assumptions.assume import AppliedPredicate
 from sympy.assumptions.cnf import CNF
 from sympy.assumptions.facts import (get_known_facts_keys, get_matrix_facts,
     get_number_facts)
-from sympy.core.add import Add
-from sympy.core.mul import Mul
 from sympy.core.symbol import Symbol, Wild
 from sympy.logic.boolalg import Not
 from sympy.matrices.expressions.matexpr import MatrixExpr, MatrixSymbol
 
 
 SELF = -1
-
-#: What follows about finiteness is only used for a sum or product of finite
-#: arguments. ``1/x`` is infinite at 0, and a rule such as
-#: ``Q.complex(exp(x))`` has no premise which excludes an infinite ``x``.
-FINITENESS = ('finite', 'infinite', 'commutative')
 
 
 def WildMatrix(name):
@@ -383,29 +376,13 @@ class Compiler:
         if counted is not None and (equalities or across):
             raise ValueError(f'a loop with other kinds of premises in {rule}')
 
-        if cls is object:
-            all_finite = True
-        elif counted is None or cls not in (Add, Mul):
-            all_finite = False
-        else:
-            each, others, counts = counted
-            all_finite = self.finite(others) and (
-                counts == (0,) or self.finite(each))
-
         premises = tuple((where,) + goal_masks(self.facts, t, f)
                          for where, (t, f) in wanted.items())
         across = tuple((where,) + goal_masks(self.other, t, f)
                        for where, (t, f) in across.items())
         bit = self.bits[head.function]
         conclusion = self.facts.closure(*((bit, 0) if value else (0, bit)))
-        if not all_finite and head.function.name not in FINITENESS:
-            drop = sum(bit for p, bit in self.bits.items() if p.name in FINITENESS)
-            conclusion = conclusion[0] & ~drop, conclusion[1] & ~drop
         return cls, (premises, tuple(equalities), across, counted), conclusion, bit
-
-    def finite(self, masks):
-        return bool(masks) and bool(
-            self.facts.closure(*masks[:2])[0] & self.bits[Q.finite])
 
     def property(self, prop):
         if prop is None or prop == ():

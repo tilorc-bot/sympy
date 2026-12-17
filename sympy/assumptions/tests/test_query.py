@@ -104,7 +104,7 @@ def test_float_1():
     assert _ask_recursive(Q.odd(z)) is None
     assert _ask_recursive(Q.finite(z)) is True
     assert _ask_recursive(Q.prime(z)) is None
-    assert _ask_recursive(Q.composite(z)) is None
+    assert _ask_recursive(Q.composite(z)) is False
     assert _ask_recursive(Q.hermitian(z)) is True
     assert _ask_recursive(Q.antihermitian(z)) is False
     assert _ask_recursive(Q.transcendental(z)) is None
@@ -1148,24 +1148,24 @@ def test_bounded():
     assert _ask_recursive(Q.finite(exp(2))) is True
 
     # trigonometric functions
-    assert _ask_recursive(Q.finite(sin(x))) is True
-    assert _ask_recursive(Q.finite(sin(x)), ~Q.finite(x)) is True
-    assert _ask_recursive(Q.finite(cos(x))) is True
-    assert _ask_recursive(Q.finite(cos(x)), ~Q.finite(x)) is True
-    assert _ask_recursive(Q.finite(2*sin(x))) is True
-    assert _ask_recursive(Q.finite(sin(x)**2)) is True
-    assert _ask_recursive(Q.finite(cos(x)**2)) is True
-    assert _ask_recursive(Q.finite(cos(x) + sin(x))) is True
-
-@XFAIL
-def test_unbounded_xfail():
-    # TODO: Rewrite the logic for the zero and nonzero recursive
-    # handlers in handlers/order.py so that these tests pass.
-    assert _ask_recursive(Q.zero(1/y), Q.finite(y) & ~Q.zero(y)) is False
-    # This is no longer handled as a side effect of the fix for issue #28129.
-    assert _ask_recursive(Q.infinite(x / y), Q.infinite(x) & Q.finite(y) & ~Q.zero(y)) is True
+    assert _ask_recursive(Q.finite(sin(x))) is None
+    assert _ask_recursive(Q.finite(sin(x)), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(sin(x)), ~Q.finite(x)) is None
+    assert _ask_recursive(Q.finite(cos(x))) is None
+    assert _ask_recursive(Q.finite(cos(x)), Q.real(x)) is True
+    assert _ask_recursive(Q.finite(cos(x)), ~Q.finite(x)) is None
+    assert _ask_recursive(Q.finite(2*sin(x)), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(sin(x)**2), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(cos(x)**2), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(cos(x) + sin(x))) is None
+    assert _ask_recursive(Q.finite(cos(x) + sin(x)), Q.finite(x)) is True
+    # sin(-pi)**(-pi) is zoo
+    assert _ask_recursive(Q.finite(sin(x)**x)) is None
+    assert _ask_recursive(Q.finite(cos(x)**x)) is None
 
 def test_unbounded():
+    assert _ask_recursive(Q.zero(1/y), Q.finite(y) & ~Q.zero(y)) is False
+    assert _ask_recursive(Q.infinite(x / y), Q.infinite(x) & Q.finite(y) & ~Q.zero(y)) is True
     assert _ask_recursive(Q.infinite(I * oo)) is True
     assert _ask_recursive(Q.infinite(1 + I*oo)) is True
     assert _ask_recursive(Q.infinite(3 * (I * oo))) is True
@@ -1208,13 +1208,6 @@ def test_issue_27447():
 def test_issue_27662_xfail():
     assert ask(Q.finite(x*y), ~Q.finite(x)
         & Q.zero(y)) is None
-
-
-@XFAIL
-def test_bounded_xfail():
-    """We need to support relations in ask for this to work"""
-    assert _ask_recursive(Q.finite(sin(x)**x)) is True
-    assert _ask_recursive(Q.finite(cos(x)**x)) is True
 
 
 def test_commutative():
@@ -1298,22 +1291,27 @@ def test_complex():
     assert _ask_recursive(Q.complex(2**x), Q.integer(x)) is True
     assert _ask_recursive(Q.complex(2**x), Q.even(x)) is True
     assert _ask_recursive(Q.complex(2**x), Q.odd(x)) is True
-    assert _ask_recursive(Q.complex(x**y), Q.complex(x) & Q.complex(y)) is True
+    assert _ask_recursive(Q.complex(x**y), Q.complex(x) & Q.complex(y)) is None
+    assert _ask_recursive(Q.complex(x**y), Q.complex(x) & Q.nonzero(x) & Q.complex(y)) is True
 
     # trigonometric expressions
-    assert _ask_recursive(Q.complex(sin(x))) is True
-    assert _ask_recursive(Q.complex(sin(2*x + 1))) is True
-    assert _ask_recursive(Q.complex(cos(x))) is True
-    assert _ask_recursive(Q.complex(cos(2*x + 1))) is True
+    assert _ask_recursive(Q.complex(sin(x))) is None
+    assert _ask_recursive(Q.complex(sin(x)), Q.complex(x)) is True
+    assert _ask_recursive(Q.complex(sin(2*x + 1)), Q.finite(x)) is True
+    assert _ask_recursive(Q.complex(cos(x))) is None
+    assert _ask_recursive(Q.complex(cos(2*x + 1)), Q.real(x)) is True
 
     # exponential
-    assert _ask_recursive(Q.complex(exp(x))) is True
-    assert _ask_recursive(Q.complex(exp(x))) is True
+    assert _ask_recursive(Q.complex(exp(x))) is None
+    assert _ask_recursive(Q.complex(exp(x)), Q.complex(x)) is True
 
     # Q.complexes
-    assert _ask_recursive(Q.complex(Abs(x))) is True
-    assert _ask_recursive(Q.complex(re(x))) is True
-    assert _ask_recursive(Q.complex(im(x))) is True
+    assert _ask_recursive(Q.complex(Abs(x))) is None
+    assert _ask_recursive(Q.complex(Abs(x)), Q.complex(x)) is True
+    assert _ask_recursive(Q.complex(re(x))) is None
+    assert _ask_recursive(Q.complex(re(x)), Q.finite(x)) is True
+    assert _ask_recursive(Q.complex(im(x))) is None
+    assert _ask_recursive(Q.complex(im(x)), Q.complex(x)) is True
 
 
 def test_even_query():
@@ -2136,8 +2134,8 @@ def test_real_functions():
     assert _ask_recursive(Q.real(exp(x)**x), Q.complex(x)) is None
 
     # Q.complexes
-    assert _ask_recursive(Q.real(re(x))) is True
-    assert _ask_recursive(Q.real(im(x))) is True
+    assert _ask_recursive(Q.real(re(x))) is None
+    assert _ask_recursive(Q.real(im(x)), Q.complex(x)) is True
 
 
 def test_matrix():
@@ -2229,7 +2227,8 @@ def test_algebraic():
     assert _ask_recursive(Q.algebraic(Pow(1, x, evaluate=False))) is None
     assert _ask_recursive(Q.algebraic(x**(pi*I))) is None
     assert _ask_recursive(Q.algebraic(pi**n),Q.integer(n) & Q.positive(n)) is False
-    assert _ask_recursive(Q.algebraic(x**y),Q.algebraic(x) & Q.rational(y)) is True
+    assert _ask_recursive(Q.algebraic(x**y),Q.algebraic(x) & Q.rational(y)) is None
+    assert _ask_recursive(Q.algebraic(x**y), Q.algebraic(x) & Q.rational(y) & Q.positive(y)) is True
 
 
 
