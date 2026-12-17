@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
-from sympy.core import Mul
+from sympy.core import Add, Basic, Float, Mul, Pow
+from sympy.core.numbers import NaN, int_valued
+from sympy.ntheory import isprime
 
 from ..predicates.ntheory import (PrimePredicate, CompositePredicate,
     EvenPredicate, OddPredicate)
@@ -17,11 +19,74 @@ __all__ = [
 ]
 
 
+# PrimePredicate
+
+def _PrimePredicate_number(expr, assumptions):
+    # helper method
+    exact = not expr.atoms(Float)
+    try:
+        i = int(expr.round())
+        if (expr - i).equals(0) is False:
+            raise TypeError
+    except TypeError:
+        return False
+    if exact:
+        return isprime(i)
+    # when not exact, we won't give a True or False
+    # since the number represents an approximate value
+
+@PrimePredicate.register(Basic)
+def _(expr, assumptions):
+    if expr.is_number:
+        return _PrimePredicate_number(expr, assumptions)
+
+@PrimePredicate.register_many(Mul, Pow)
+def _(expr, assumptions):
+    if expr.is_number:
+        return _PrimePredicate_number(expr, assumptions)
+
+@PrimePredicate.register(NaN)
+def _(expr, assumptions):
+    return None
+
+
+# EvenPredicate
+
+def _EvenPredicate_number(expr, assumptions):
+    # helper method
+    if isinstance(expr, (float, Float)):
+        if int_valued(expr):
+            return None
+        return False
+    try:
+        i = int(expr.round())
+    except TypeError:
+        return False
+    if not (expr - i).equals(0):
+        return False
+    return i % 2 == 0
+
+@EvenPredicate.register(Basic)
+def _(expr, assumptions):
+    if expr.is_number:
+        return _EvenPredicate_number(expr, assumptions)
+
+@EvenPredicate.register_many(Add, Pow)
+def _(expr, assumptions):
+    if expr.is_number:
+        return _EvenPredicate_number(expr, assumptions)
+
+@EvenPredicate.register(NaN)
+def _(expr, assumptions):
+    return None
+
 @EvenPredicate.register(Mul)
 def _(expr, assumptions):
     """
     Integer * Integer -> Even if Integer + Integer = Odd
     """
+    if expr.is_number:
+        return _EvenPredicate_number(expr, assumptions)
     if not all(_ask_recursive(Q.integer(arg), assumptions) for arg in expr.args):
         return None
     for a, b in zip(expr.args, expr.args[1:]):

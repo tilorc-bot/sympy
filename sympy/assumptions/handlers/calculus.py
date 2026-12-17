@@ -64,5 +64,7 @@ def _(expr, assumptions):
 
 @FinitePredicate.register(log)
 def _(expr, assumptions):
+    if _ask_recursive(Q.infinite(expr.args[0]), assumptions):
+        return False
     if _ask_recursive(~Q.zero(expr.args[0]), assumptions):
         return True

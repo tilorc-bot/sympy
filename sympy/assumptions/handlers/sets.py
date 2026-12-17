@@ -31,6 +31,21 @@ __all__ = [
 
 # IntegerPredicate
 
+def _IntegerPredicate_number(expr, assumptions):
+    # helper function
+        try:
+            i = int(expr.round())
+            if not (expr - i).equals(0):
+                raise TypeError
+            return True
+        except TypeError:
+            return False
+
+@IntegerPredicate.register_many(Add, Pow)
+def _(expr, assumptions):
+    if expr.is_number:
+        return _IntegerPredicate_number(expr, assumptions)
+
 @IntegerPredicate.register(Mul)
 def _(expr, assumptions):
     """
@@ -38,6 +53,8 @@ def _(expr, assumptions):
     * Odd/2              -> !Integer
     * Integer*Irrational -> !Integer
     """
+    if expr.is_number:
+        return _IntegerPredicate_number(expr, assumptions)
     if expr.args[0].is_Rational and expr.args[0].q == 2:
         return _ask_recursive(Q.even(2*expr), assumptions)
     irrational = 0
@@ -54,7 +71,30 @@ def _(expr, assumptions):
     return _ask_recursive(Q.integer_elements(expr.args[0]), assumptions)
 
 
+# RationalPredicate
+
+@RationalPredicate.register_many(Add, Mul)
+def _(expr, assumptions):
+    if expr.is_number:
+        if expr.as_real_imag()[1]:
+            return False
+
+
 # RealPredicate
+
+def _RealPredicate_number(expr, assumptions):
+    # let as_real_imag() work first since the expression may
+    # be simpler to evaluate
+    i = expr.as_real_imag()[1].evalf(2)
+    if getattr(i, '_prec', 1) != 1:
+        return not i
+    # allow None to be returned if we couldn't show for sure
+    # that i was 0
+
+@RealPredicate.register_many(Add, Mul)
+def _(expr, assumptions):
+    if expr.is_number:
+        return _RealPredicate_number(expr, assumptions)
 
 def _is_exp(expr):
     return isinstance(expr, exp) or expr.is_Pow and expr.base is S.Exp1
@@ -65,6 +105,9 @@ def _(expr, assumptions):
     * b**Imaginary -> Real if log(b) is imaginary and b != 0
                       and exponent != integer multiple of I*pi/log(b)
     """
+    if expr.is_number:
+        return _RealPredicate_number(expr, assumptions)
+
     if _is_exp(expr.base):
         if _ask_recursive(Q.imaginary(expr.base.exp), assumptions):
             if _ask_recursive(Q.imaginary(expr.exp), assumptions):
@@ -153,6 +196,15 @@ def _(expr, assumptions):
 
 # ImaginaryPredicate
 
+def _Imaginary_number(expr, assumptions):
+    # let as_real_imag() work first since the expression may
+    # be simpler to evaluate
+    r = expr.as_real_imag()[0].evalf(2)
+    if getattr(r, '_prec', 1) != 1:
+        return not r
+    # allow None to be returned if we couldn't show for sure
+    # that r was 0
+
 @ImaginaryPredicate.register(Add)
 def _(expr, assumptions):
     """
@@ -160,6 +212,9 @@ def _(expr, assumptions):
     * Imaginary + Complex   -> ?
     * Imaginary + Real      -> !Imaginary
     """
+    if expr.is_number:
+        return _Imaginary_number(expr, assumptions)
+
     reals = 0
     for arg in expr.args:
         if _ask_recursive(Q.imaginary(arg), assumptions):
@@ -180,6 +235,8 @@ def _(expr, assumptions):
     * Real*Imaginary      -> Imaginary
     * Imaginary*Imaginary -> Real
     """
+    if expr.is_number:
+        return _Imaginary_number(expr, assumptions)
     result = False
     for arg in expr.args:
         if _ask_recursive(Q.imaginary(arg), assumptions):
@@ -194,6 +251,9 @@ def _(expr, assumptions):
     * b**Imaginary -> !Imaginary if exponent is an integer
                       multiple of I*pi/log(b)
     """
+    if expr.is_number:
+        return _Imaginary_number(expr, assumptions)
+
     if _is_exp(expr.base):
         if _ask_recursive(Q.imaginary(expr.base.exp), assumptions):
             if _ask_recursive(Q.imaginary(expr.exp), assumptions):

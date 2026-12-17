@@ -35,12 +35,9 @@ from sympy.assumptions import number_rules_generated as number_tables
 from sympy.assumptions.ask import Q
 from sympy.assumptions.assume import AppliedPredicate, Predicate, steps_cache
 from sympy.assumptions.cnf import CNF
-from sympy.assumptions.handlers.numeric import (is_even_number,
-    is_integer_number, is_prime_number, sign_and_reality)
 from sympy.assumptions.matrix_rules_generated import SQUARE
 from sympy.assumptions.number_rules_generated import (ACROSS, COMMUTATIVE,
-    CONSTANTS, COUNT, EVEN, IMAGINARY, INTEGER, NEGATIVE, POSITIVE, PRIME,
-    RATIONAL, REAL, TERMS, WHEN, ZERO)
+    CONSTANTS, COUNT, PRIME, TERMS, WHEN, ZERO)
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
 from sympy.core.add import Add
 from sympy.core.cache import cacheit
@@ -59,7 +56,7 @@ from sympy.matrices.expressions.matmul import MatMul
 
 
 # Kinds of steps which are not in the generated tables
-HANDLER, OLD_ASSUMPTION, NUMBER, SHAPE = 3, 4, 5, 6
+HANDLER, OLD_ASSUMPTION, SHAPE = 3, 4, 5
 
 COMPARE = {Q.gt: gt, Q.ge: ge, Q.lt: lt, Q.le: le}
 
@@ -69,7 +66,7 @@ ATOMIC_NUMBERS = (Number, NumberSymbol, ImaginaryUnit, ComplexInfinity)
 class Facts:
     """What is known about an expression: one bit for each predicate."""
 
-    __slots__ = ('expr', 'args', 'steps', 'true', 'false', 'tried', 'is_number')
+    __slots__ = ('expr', 'args', 'steps', 'true', 'false', 'tried')
 
     def __init__(self, expr, args, steps, true, false):
         self.expr = expr
@@ -78,7 +75,6 @@ class Facts:
         self.true = true
         self.false = false
         self.tried = 0
-        self.is_number = None
 
 
 class Prover:
@@ -243,20 +239,30 @@ class Prover:
     @classmethod
     def collect_steps(cls, expr_class, steps):
         """
-        Add the rules and handlers of the class and its superclasses to
-        ``steps``. Return the predicates for which there are rules.
+        Add the handlers and rules of the class and its superclasses to
+        ``steps``. For ``Expr`` and what is above it there are only handlers,
+        which are used if there is none for a more specific class.
         """
-        declared = 0
+        specific = handled = 0
         for c in expr_class.__mro__:
-            if c is not object:
-                declared |= cls.declared.get(c, 0)
-                for bit, rules in cls.rules.get(c, {}).items():
-                    steps[bit].extend(rules)
+            general = issubclass(Expr, c)
+            if c is Expr:
+                cls.add_old_assumptions(expr_class, steps, specific)
+            found = 0
             for pred, bit in cls.bits.items():
                 handler = pred.handler.funcs.get((c,))
-                if handler is not None:
+                if handler is not None and not (general and handled & bit):
                     steps[bit].append((HANDLER, handler))
-        return declared
+                    found |= bit
+            if not general:
+                handled |= found
+                specific |= found | cls.declared.get(c, 0)
+                for bit, rules in cls.rules.get(c, {}).items():
+                    steps[bit].extend(rules)
+
+    @classmethod
+    def add_old_assumptions(cls, expr_class, steps, specific):
+        pass
 
 
 class NumberProver(Prover):
@@ -311,48 +317,24 @@ class NumberProver(Prover):
     @classmethod
     def collect_steps(cls, expr_class, steps):
         """
-        After the rules and handlers come the assumptions system of
-        ``expr.is_<name>``, numerical evaluation, and the rules about
-        predicates of the same object.
+        Last come the rules about predicates of the same object.
         """
-        declared = super().collect_steps(expr_class, steps)
-        is_matrix = issubclass(expr_class, MatrixExpr)
-        if issubclass(expr_class, (Add, Mul, Pow)):
-            for name in cls.compound_old_assumptions:
-                steps[cls.names[name]].insert(0, (OLD_ASSUMPTION, 'is_' + name))
-        elif issubclass(expr_class, Expr) and not issubclass(expr_class, Symbol):
-            for name in cls.old_assumptions:
-                if not declared & cls.names[name]:
-                    steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
-        if (issubclass(expr_class, Expr) and not is_matrix
-                and not issubclass(expr_class, (Symbol,) + ATOMIC_NUMBERS)):
-            for bit in (POSITIVE, NEGATIVE, ZERO, REAL, IMAGINARY, RATIONAL,
-                        INTEGER, EVEN, PRIME):
-                steps[bit].append((NUMBER,))
-        if not is_matrix:
+        super().collect_steps(expr_class, steps)
+        if not issubclass(expr_class, MatrixExpr):
             for bit, rules in cls.rules[object].items():
                 steps[bit].extend(rules)
 
-    def evaluate(self, bit, facts):
-        """Evaluate an expression without symbols."""
-        expr = facts.expr
-        if facts.is_number is None:
-            facts.is_number = expr.is_number
-            if facts.is_number:
-                for known, value in sign_and_reality(expr):
-                    self.learn(facts, self.names[known], value)
-        if not facts.is_number or (facts.true | facts.false) & bit:
-            return
-        if bit == INTEGER:
-            value = is_integer_number(expr)
-        elif bit == EVEN:
-            value = is_even_number(expr)
-        elif bit == PRIME:
-            value = is_prime_number(expr)
-        else:
-            return
-        if value is not None:
-            self.learn(facts, bit, value)
+    @classmethod
+    def add_old_assumptions(cls, expr_class, steps, specific):
+        if issubclass(expr_class, (Add, Mul, Pow)):
+            for name in cls.compound_old_assumptions:
+                steps[cls.names[name]].insert(0, (OLD_ASSUMPTION, 'is_' + name))
+            if issubclass(expr_class, Add):
+                steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
+        elif not issubclass(expr_class, Symbol):
+            for name in cls.old_assumptions:
+                if not specific & cls.names[name]:
+                    steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
 
     def _equals(self, expr, number):
         """Whether ``expr`` is equal to a rational number."""
