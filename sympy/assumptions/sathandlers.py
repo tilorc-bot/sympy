@@ -7,6 +7,7 @@ from sympy.core.numbers import ImaginaryUnit
 from sympy.functions.elementary.complexes import Abs
 from sympy.logic.boolalg import (Equivalent, And, Or, Implies)
 from sympy.matrices.expressions import MatMul, MatrixExpr
+from sympy.matrices.expressions.special import GenericIdentity, GenericZeroMatrix
 
 # APIs here may be subject to change
 
@@ -293,6 +294,8 @@ def _(expr):
 
 @class_fact_registry.multiregister(MatrixExpr)
 def _(expr):
+    if isinstance(expr, (GenericIdentity, GenericZeroMatrix)):
+        return []
     rows, cols = expr.shape
     if rows == cols:
         return [Q.square(expr)]

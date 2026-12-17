@@ -54,12 +54,16 @@ from sympy.logic.boolalg import (And, BooleanFalse, BooleanTrue, Equivalent,
     Implies, Not, Or)
 from sympy.matrices.expressions.matexpr import MatrixExpr
 from sympy.matrices.expressions.matmul import MatMul
+from sympy.matrices.expressions.special import GenericIdentity, GenericZeroMatrix
 
 
 # Kinds of steps which are not in the generated tables
 HANDLER, OLD_ASSUMPTION, SHAPE = 3, 4, 5
 
 COMPARE = {Q.gt: gt, Q.ge: ge, Q.lt: lt, Q.le: le}
+
+# Matrices without a shape
+SHAPELESS = (GenericIdentity, GenericZeroMatrix)
 
 # Other subclasses of Symbol can define their own properties.
 PLAIN_SYMBOLS = (Symbol, Dummy, Wild)
@@ -439,7 +443,8 @@ class MatrixProver(Prover):
     def collect_steps(cls, expr_class, steps, rules_of, nargs=None):
         """Whether a matrix expression is square is seen from its shape."""
         super().collect_steps(expr_class, steps, rules_of, nargs)
-        if issubclass(expr_class, MatrixExpr):
+        if (issubclass(expr_class, MatrixExpr)
+                and not issubclass(expr_class, SHAPELESS)):
             steps[SQUARE].append((SHAPE,))
 
     def evaluate(self, bit, facts):

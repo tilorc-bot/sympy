@@ -6,7 +6,7 @@ from sympy.matrices.expressions.diagonal import (DiagMatrix, DiagonalMatrix)
 from sympy.matrices.dense import Matrix
 from sympy.matrices.expressions import (MatrixSymbol, Identity, ZeroMatrix,
         OneMatrix, Trace, MatrixSlice, Determinant, BlockMatrix, BlockDiagMatrix,
-        MatMul)
+        MatAdd, MatMul)
 from sympy.matrices.expressions.factorizations import (LofCholesky, LofLU,
     QofQR, SofSVD, UofCholesky, eig)
 from sympy.matrices.expressions.matexpr import MatrixElement
@@ -461,3 +461,10 @@ def test_factors_of_a_real_matrix():
         assert ask(Q.real_elements(f), Q.real_elements(A)) is True
         element = MatrixElement(f, 0, 0)
         assert ask(Q.extended_real(element), Q.real_elements(A)) is True
+
+
+def test_matrices_without_a_shape():
+    for e in (MatAdd(), MatMul()):
+        for pred in (Q.invertible, Q.singular, Q.diagonal, Q.normal):
+            assert _ask_recursive(pred(e)) is None
+            assert ask(pred(e)) is None
