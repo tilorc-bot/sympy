@@ -301,7 +301,8 @@ class NumberProver(Prover):
         'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite')
 
     # Those which are looked up first for a sum, product or power. The value is
-    # cached on the expression.
+    # cached on the expression. Whether a product is zero is decided from its
+    # factors.
     compound_old_assumptions = (
         'zero', 'nonnegative', 'nonpositive', 'irrational', 'transcendental',
         'odd', 'composite')
@@ -345,7 +346,9 @@ class NumberProver(Prover):
     def add_old_assumptions(cls, expr_class, steps, specific):
         if issubclass(expr_class, (Add, Mul, Pow)):
             for name in cls.compound_old_assumptions:
-                steps[cls.names[name]].insert(0, (OLD_ASSUMPTION, 'is_' + name))
+                if name != 'zero' or not issubclass(expr_class, Mul):
+                    steps[cls.names[name]].insert(
+                        0, (OLD_ASSUMPTION, 'is_' + name))
             if issubclass(expr_class, Add):
                 steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
         elif expr_class not in PLAIN_SYMBOLS:

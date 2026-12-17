@@ -4,6 +4,7 @@ from sympy.assumptions import (ask, AssumptionsContext, Q)
 from sympy.assumptions.assume import (assuming, global_assumptions, Predicate)
 from sympy.assumptions.ask import _ask_recursive
 from sympy.assumptions.cnf import CNF, Literal
+from sympy.assumptions.refine import refine
 from sympy.assumptions.facts import (single_fact_lookup,
     get_known_facts, generate_known_facts_dict, get_known_facts_keys)
 from sympy.assumptions.ask_generated import (get_all_known_facts,
@@ -15,6 +16,7 @@ from sympy.core.mul import Mul
 from sympy.core.numbers import (E, I, Integer, Rational, oo, zoo, pi)
 from sympy.core.singleton import S
 from sympy.core.power import Pow
+from sympy.core.relational import Eq
 from sympy.core.symbol import Str, symbols, Symbol
 from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (Abs, conjugate, im, re,
@@ -2819,3 +2821,14 @@ def test_positive_powers_of_infinite_numbers():
     d = Symbol('d', commutative=False)
     assert _ask_recursive(Q.nonzero(d**2)) is False
     assert _ask_recursive(Q.extended_nonnegative(Abs(x)**3), Q.infinite(x)) is True
+
+
+def test_zero_factor():
+    d = Symbol('d', commutative=False)
+    assert _ask_recursive(Q.zero(x*d), Q.zero(x)) is True
+    assert refine(Eq(x*d, 0, evaluate=False), Q.zero(x)) is S.true
+    u = exp(x)
+    for e in (2*u, Mul(u, exp(u), evaluate=False), Mul(exp(u), u, evaluate=False)):
+        assert _ask_recursive(Q.zero(e), Q.negative_infinite(x)) is True
+        assert _ask_recursive(Q.hermitian(e), Q.negative_infinite(x)) is True
+        assert _ask_recursive(Q.antihermitian(e), Q.negative_infinite(x)) is True
