@@ -85,7 +85,7 @@ def test_invertible_BlockDiagMatrix():
 def test_symmetric():
     assert _ask_recursive(Q.symmetric(X), Q.symmetric(X)) is True
     assert _ask_recursive(Q.symmetric(X*Z), Q.symmetric(X)) is None
-    assert _ask_recursive(Q.symmetric(X*Z), Q.symmetric(X) & Q.symmetric(Z)) is True
+    assert _ask_recursive(Q.symmetric(X*Z), Q.symmetric(X) & Q.symmetric(Z)) is None
     assert _ask_recursive(Q.symmetric(X + Z), Q.symmetric(X) & Q.symmetric(Z)) is True
     assert _ask_recursive(Q.symmetric(Y)) is False
     assert _ask_recursive(Q.symmetric(Y*Y.T)) is True
@@ -153,8 +153,8 @@ def test_positive_definite():
             Q.positive_definite(X) & Q.positive_definite(Z)) is True
     assert _ask_recursive(Q.positive_definite(X), Q.orthogonal(X)) is None
     assert _ask_recursive(Q.positive_definite(Y.T*X*Y),
-            Q.positive_definite(X) & Q.fullrank(Y)) is True
-    assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is None
+            Q.positive_definite(X) & Q.fullrank(Y)) is False
+    assert _ask_recursive(Q.positive_definite(Y.T*X*Y), Q.positive_definite(X)) is False
     assert _ask_recursive(Q.positive_definite(Identity(3))) is True
     assert _ask_recursive(Q.positive_definite(ZeroMatrix(3, 3))) is False
     assert _ask_recursive(Q.positive_definite(OneMatrix(1, 1))) is True
@@ -223,9 +223,9 @@ def test_MatrixSlice():
     B = MatrixSlice(X, (1, 3), (1, 3))
     C = MatrixSlice(X, (0, 3), (1, 3))
     assert _ask_recursive(Q.symmetric(B), Q.symmetric(X)) is True
-    assert _ask_recursive(Q.invertible(B), Q.invertible(X)) is True
+    assert _ask_recursive(Q.invertible(B), Q.invertible(X)) is None
     assert _ask_recursive(Q.diagonal(B), Q.diagonal(X)) is True
-    assert _ask_recursive(Q.orthogonal(B), Q.orthogonal(X)) is True
+    assert _ask_recursive(Q.orthogonal(B), Q.orthogonal(X)) is None
     assert _ask_recursive(Q.upper_triangular(B), Q.upper_triangular(X)) is True
 
     assert _ask_recursive(Q.symmetric(C), Q.symmetric(X)) is False

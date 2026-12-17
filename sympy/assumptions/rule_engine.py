@@ -88,6 +88,9 @@ class Prover:
     Subclasses have the tables of their kind as class attributes.
     """
 
+    #: Classes whose rules are not used for their subclasses.
+    not_inherited: tuple[type, ...] = ()
+
     def __init__(self, query, assumed):
         self.query = query
         self.assumed = assumed
@@ -150,8 +153,8 @@ class Prover:
                     self.learn(facts, bit, value)
             elif kind == ACROSS:
                 _, premises, _, conclusion, across = step
-                if (self._hold(premises, facts)
-                        and self.other()._hold_for(across, facts.args)):
+                if (self.other()._hold_for(across, facts.args)
+                        and self._hold(premises, facts)):
                     facts.true |= conclusion[0]
                     facts.false |= conclusion[1]
             else:
@@ -226,31 +229,39 @@ class Prover:
         return None if value is None else bool(value)
 
     @classmethod
-    def steps_for(cls, expr_class):
+    def steps_for(cls, expr_class, rules_of=None):
         """
         For each predicate, what to try in order to decide it for expressions
-        of the class.
+        of the class. The rules of ``rules_of``, if it is given, take the
+        place of those of the class itself.
         """
-        key = cls, expr_class
+        key = cls, expr_class, rules_of
         steps = steps_cache.get(key)
         if steps is None:
             steps = {bit: [] for bit in cls.bits.values()}
-            cls.collect_steps(expr_class, steps)
+            cls.collect_steps(expr_class, steps, rules_of or expr_class)
             steps = {bit: tuple(s) for bit, s in steps.items() if s}
             steps_cache[key] = steps
         return steps
 
     @classmethod
-    def collect_steps(cls, expr_class, steps):
+    def collect_steps(cls, expr_class, steps, rules_of):
         """
         Add the rules and handlers of the class and its superclasses to
-        ``steps``. Return the predicates for which there are rules.
+        ``steps``, with the rules of ``rules_of`` for the class itself.
+        Return the predicates for which there are rules.
         """
         declared = 0
         for c in expr_class.__mro__:
-            if c is not object:
-                declared |= cls.declared.get(c, 0)
-                for bit, rules in cls.rules.get(c, {}).items():
+            if c is expr_class:
+                r = rules_of
+            elif c is object or c in cls.not_inherited:
+                r = None
+            else:
+                r = c
+            if r is not None:
+                declared |= cls.declared.get(r, 0)
+                for bit, rules in cls.rules.get(r, {}).items():
                     steps[bit].extend(rules)
             for pred, bit in cls.bits.items():
                 handler = pred.handler.funcs.get((c,))
@@ -309,13 +320,13 @@ class NumberProver(Prover):
                      true | t & ~false, false | f & ~true)
 
     @classmethod
-    def collect_steps(cls, expr_class, steps):
+    def collect_steps(cls, expr_class, steps, rules_of):
         """
         After the rules and handlers come the assumptions system of
         ``expr.is_<name>``, numerical evaluation, and the rules about
         predicates of the same object.
         """
-        declared = super().collect_steps(expr_class, steps)
+        declared = super().collect_steps(expr_class, steps, rules_of)
         is_matrix = issubclass(expr_class, MatrixExpr)
         if issubclass(expr_class, (Add, Mul, Pow)):
             for name in cls.compound_old_assumptions:
@@ -385,24 +396,39 @@ class MatrixProver(Prover):
     deduced = matrix_tables.DEDUCED
     declared = matrix_tables.DECLARED
     rules = matrix_tables.RULES
+    # MatMul is a subclass of Mul, whose rules are for a number times a matrix.
+    not_inherited = (Mul,)
 
     def other(self):
         return self.query.numbers
 
     def new_facts(self, expr):
+        """
+        A product of matrices with a number, such as ``2*A*B``, has the
+        arguments ``2`` and ``A*B``, and the rules for ``Mul`` instead of
+        those for ``MatMul``.
+        """
         true, false = self.assumed.get(expr, (0, 0))
         cls = type(expr)
         args = expr.args
         if issubclass(cls, MatMul):
-            args = tuple([a for a in args if a.is_Matrix])
+            matrices = tuple([a for a in args if a.is_Matrix])
+            if len(matrices) < len(args):
+                coeff = Mul(*[a for a in args if not a.is_Matrix])
+                if coeff is not S.One:
+                    product = (matrices[0] if len(matrices) == 1
+                               else MatMul(*matrices))
+                    return Facts(expr, (coeff, product),
+                                 self.steps_for(cls, Mul), true, false)
+            args = matrices
         return Facts(expr, args, self.steps_for(cls), true, false)
 
     @classmethod
-    def collect_steps(cls, expr_class, steps):
+    def collect_steps(cls, expr_class, steps, rules_of):
         """The shape comes first when the matrix is asked to be square."""
         if issubclass(expr_class, MatrixExpr):
             steps[SQUARE].append((SHAPE,))
-        super().collect_steps(expr_class, steps)
+        super().collect_steps(expr_class, steps, rules_of)
 
     def evaluate(self, bit, facts):
         rows, cols = facts.expr.shape

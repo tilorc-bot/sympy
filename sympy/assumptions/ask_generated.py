@@ -30,7 +30,7 @@ def get_all_known_facts():
         frozenset((Literal(Q.composite, True), Literal(Q.integer, False))),
         frozenset((Literal(Q.composite, True), Literal(Q.positive, False))),
         frozenset((Literal(Q.composite, True), Literal(Q.prime, True))),
-        frozenset((Literal(Q.diagonal, False), Literal(Q.lower_triangular, True), Literal(Q.upper_triangular, True))),
+        frozenset((Literal(Q.diagonal, False), Literal(Q.lower_triangular, True), Literal(Q.square, True), Literal(Q.upper_triangular, True))),
         frozenset((Literal(Q.diagonal, True), Literal(Q.lower_triangular, False))),
         frozenset((Literal(Q.diagonal, True), Literal(Q.normal, False))),
         frozenset((Literal(Q.diagonal, True), Literal(Q.symmetric, False))),
@@ -126,7 +126,7 @@ def get_all_known_matrix_facts():
     """
     return {
         frozenset((Literal(Q.complex_elements, False), Literal(Q.real_elements, True))),
-        frozenset((Literal(Q.diagonal, False), Literal(Q.lower_triangular, True), Literal(Q.upper_triangular, True))),
+        frozenset((Literal(Q.diagonal, False), Literal(Q.lower_triangular, True), Literal(Q.square, True), Literal(Q.upper_triangular, True))),
         frozenset((Literal(Q.diagonal, True), Literal(Q.lower_triangular, False))),
         frozenset((Literal(Q.diagonal, True), Literal(Q.normal, False))),
         frozenset((Literal(Q.diagonal, True), Literal(Q.symmetric, False))),

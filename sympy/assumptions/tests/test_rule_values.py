@@ -7,16 +7,19 @@ from __future__ import annotations
 from itertools import product
 
 from sympy.assumptions.ask import Q
-from sympy.assumptions.matrix_rules import rules as matrix_rules, scalar_rules
+from sympy.assumptions.matrix_rules import (Scaled, rules as matrix_rules,
+    scalar_rules)
 from sympy.assumptions.number_rules import rules as number_rules
-from sympy.assumptions.rule_compiler import (All, Count, Odd, Rule,
+from sympy.assumptions.rule_compiler import (All, Count, Odd, Rule, Some,
     WildMatrix, WildSeq)
 from sympy.core import Add, I, Mul, Rational, S, Wild, pi
 from sympy.functions import acos, sqrt
 from sympy.logic.boolalg import Not
 from sympy.matrices import Matrix, MatrixBase, eye, zeros
-from sympy.matrices.expressions import (Inverse, MatMul, MatPow,
-    MatrixSymbol)
+from sympy.matrices.expressions import (Determinant, DiagMatrix,
+    HadamardProduct, Inverse, MatAdd, MatMul, MatPow, MatrixSymbol, Trace,
+    ZeroMatrix)
+from sympy.matrices.expressions.matexpr import MatrixElement
 
 
 half = Rational(1, 2)
@@ -36,7 +39,19 @@ MATRICES = [
 FEW_MATRICES = MATRICES[:8] + MATRICES[-4:]
 INFINITE_MATRIX = Matrix([[S.ComplexInfinity, 0], [0, 1]])
 EXPONENTS = [S(n) for n in (0, 1, 2, 3, -1, -2)] + [half]
-RECTANGLES = [Matrix([[1, 2, 3], [4, 5, 6]]), zeros(3, 2)]
+# Empty and 1 by 1 matrices, and rectangles. The complex one has full rank,
+# while its product with its transpose has not.
+SMALL = [zeros(0, 0), Matrix([[0]]), Matrix([[2]]), Matrix([[I]])]
+RECTANGLES = [
+    Matrix([[1, 2, 3], [4, 5, 6]]), zeros(3, 2), Matrix([[1, I, 0], [0, 0, 1]]),
+    Matrix([[1], [2]]), Matrix([[1, 0, 0]])]
+# Factors of products and terms of sums: with SMALL and RECTANGLES, they
+# include each matrix and its transpose, and those of several shapes which
+# fit together.
+FACTORS = FEW_MATRICES + SMALL + RECTANGLES + [m.T for m in RECTANGLES]
+SCALARS = [S(n) for n in (0, 1, -1, 2)] + [half, I, 1 + I]
+DIMENSIONS = [S(n) for n in (0, 1, 2, 3)]
+INDICES = [S(0), S(1)]
 
 # Rules with these predicates are also checked for infinite arguments.
 ABOUT_INFINITY = {
@@ -148,22 +163,31 @@ def choices(rule, pattern, loop):
     about_infinity = any(p in ABOUT_INFINITY or (p, wanted) == (Q.complex, False)
                          for p, wanted in used)
     infinite = INFINITE if about_infinity else []
-    infinite_matrix = [INFINITE_MATRIX] if (Q.complex_elements, False) in used else []
+    if pattern.is_Matrix or pattern.has(MatrixSymbol):
+        infinite_matrix = [INFINITE_MATRIX] if (Q.complex_elements, False) in used else []
+        return matrix_choices(pattern, loop, infinite_matrix)
     if loop:
-        values = (FEW_MATRICES + infinite_matrix if isinstance(pattern.args[0], MatrixSymbol)
-                  else FEW_NUMBERS + infinite)
-        triples = values[::3] if infinite_matrix or values[0].is_Matrix else values
-        return (), [*product(values, repeat=2), *product(triples, repeat=3)]
+        return (), [*product(FEW_NUMBERS + infinite, repeat=2),
+                    *product(FEW_NUMBERS + infinite, repeat=3)]
+    wilds = sorted(pattern.atoms(Wild), key=str)
+    return wilds, product(*[NUMBERS + infinite for w in wilds])
+
+
+def matrix_choices(pattern, loop, infinite_matrix):
+    if loop:
+        values = FACTORS + infinite_matrix
+        return (), [*product(values, repeat=2), *product(values[::3], repeat=3)]
+    matrices = MATRICES + SMALL + RECTANGLES
     if isinstance(pattern, MatrixSymbol):
-        return (pattern,), [(m,) for m in MATRICES + RECTANGLES]
-    matrices = pattern.atoms(MatrixSymbol)
-    wilds = sorted(pattern.atoms(Wild) | matrices, key=str)
-    if pattern.is_Matrix and not matrices:
+        return (pattern,), [(m,) for m in matrices]
+    wildcards = pattern.atoms(MatrixSymbol)
+    wilds = sorted(pattern.atoms(Wild) | wildcards, key=str)
+    if not wildcards:
         # Identity(y) and the like
-        return wilds, [(S(n),) for n in (1, 2, 3)]
-    numbers = EXPONENTS if matrices else NUMBERS + infinite
+        return wilds, product(DIMENSIONS, repeat=len(wilds))
+    numbers = {Mul: SCALARS, MatrixElement: INDICES}.get(type(pattern), EXPONENTS)
     return wilds, product(*[
-        MATRICES + infinite_matrix if w in matrices else numbers for w in wilds])
+        matrices + infinite_matrix if w in wildcards else numbers for w in wilds])
 
 
 def counterexamples(rule):
@@ -208,12 +232,31 @@ def evaluate(expr, args, replace):
     return _apply(expr.func, *args)
 
 
+def _defined(func, args):
+    """Whether the matrices have shapes for which the expression is defined."""
+    shapes = [a.shape for a in args if isinstance(a, MatrixBase)]
+    if not shapes:
+        return True
+    if func is MatMul:
+        return all(a[1] == b[0] for a, b in zip(shapes, shapes[1:]))
+    if func in (MatAdd, HadamardProduct):
+        return len(set(shapes)) == 1
+    matrix = args[0]
+    if func in (Trace, Determinant, Inverse, MatPow) and not matrix.is_square:
+        return False
+    if func is Inverse or func is MatPow and args[1] not in (0, 1, 2, 3):
+        return matrix.det() != 0
+    if func is MatrixElement:
+        return args[1] < matrix.rows and args[2] < matrix.cols
+    if func is DiagMatrix:
+        return 1 in matrix.shape
+    return True
+
+
 @_memoize
 def _apply(func, *args):
-    if any(isinstance(a, MatrixBase) for a in args) and (
-            func is Inverse or func is MatPow and args[1] not in (0, 1, 2, 3)):
-        if args[0].det() == 0:
-            return None
+    if not _defined(func, args):
+        return None
     value = func(*args)
     if hasattr(value, 'as_explicit'):
         value = value.doit()
@@ -235,12 +278,20 @@ def test_rules():
 def test_false_rules_are_found():
     x, y = Wild('x'), Wild('y')
     xs, Xs = WildSeq('xs'), WildSeq('Xs', WildMatrix)
+    X = WildMatrix('X')
     for rule in (
             Rule(Q.positive(x**2), Q.real(x)),
             Rule(Q.real(x**y), Q.real(x), Q.integer(y)),
             Rule(Q.positive(acos(x)), Q.nonpositive(x - 1), Q.nonnegative(x + 1)),
             Rule(Q.imaginary(Mul(*xs)), Odd(Q.imaginary, xs, others=Q.real)),
             Rule(Q.finite(Add(*xs)), All(Q.extended_real, xs)),
-            Rule(Q.symmetric(MatMul(*Xs)), All(Q.symmetric, Xs))):
+            Rule(Q.symmetric(MatMul(*Xs)), All(Q.symmetric, Xs)),
+            Rule(Q.positive_definite(MatMul(*Xs)), All(Q.positive_definite, Xs)),
+            Rule(Q.fullrank(MatMul(*Xs)), All(Q.fullrank, Xs)),
+            Rule(~Q.invertible(MatMul(*Xs)), Some(~Q.invertible, Xs)),
+            Rule(Q.invertible(Scaled), Q.invertible(X)),
+            Rule(~Q.invertible(ZeroMatrix(y, y))),
+            Rule(Q.diagonal(ZeroMatrix(x, y))),
+            Rule(Q.positive(Trace(X)), Q.positive_definite(X))):
         wrong, _ = counterexamples(rule)
         assert wrong, rule

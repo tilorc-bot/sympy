@@ -14,7 +14,6 @@ from sympy.core.relational import Eq
 from sympy.functions import exp, log
 from sympy.functions.elementary.complexes import conjugate
 from sympy.matrices import MatrixBase
-from sympy.matrices.expressions.matexpr import MatrixElement
 
 from ..predicates.sets import (IntegerPredicate, RationalPredicate,
     IrrationalPredicate, RealPredicate, ExtendedRealPredicate,
@@ -49,10 +48,6 @@ def _(expr, assumptions):
     if irrational == 1:
         return False
 
-@IntegerPredicate.register(MatrixElement)
-def _(expr, assumptions):
-    return _ask_recursive(Q.integer_elements(expr.args[0]), assumptions)
-
 
 # RealPredicate
 
@@ -84,10 +79,6 @@ def _(expr, assumptions):
         imlog = _ask_recursive(Q.imaginary(log(expr.base)), assumptions)
         if imlog or expr.base.is_number:
             return imlog
-
-@RealPredicate.register(MatrixElement)
-def _(expr, assumptions):
-    return _ask_recursive(Q.real_elements(expr.args[0]), assumptions)
 
 
 # HermitianPredicate
@@ -145,10 +136,6 @@ def _(mat, assumptions):
 
 
 # ComplexPredicate
-
-@ComplexPredicate.register(MatrixElement)
-def _(expr, assumptions):
-    return _ask_recursive(Q.complex_elements(expr.args[0]), assumptions)
 
 
 # ImaginaryPredicate
