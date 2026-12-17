@@ -53,6 +53,17 @@ rules += [
     Rule(~Q.imaginary(Sum), One((Q.real, ~Q.zero), xs, others=Q.imaginary)),
     Rule(~Q.imaginary(Sum), Q.real(Sum)),
 
+    Rule(Q.extended_positive(Sum),
+         Some(Q.extended_positive, xs, others=Q.extended_nonnegative),
+         also=(Q.extended_nonzero, Q.negative_infinite, Q.imaginary,
+               Q.negative)),
+    Rule(Q.extended_negative(Sum),
+         Some(Q.extended_negative, xs, others=Q.extended_nonpositive),
+         also=(Q.extended_nonzero, Q.positive_infinite, Q.imaginary,
+               Q.positive)),
+    Rule(Q.extended_nonnegative(Sum), All(Q.extended_nonnegative, xs)),
+    Rule(Q.extended_nonpositive(Sum), All(Q.extended_nonpositive, xs)),
+
     Rule(Q.finite(Sum), All(Q.finite, xs)),
     Rule(~Q.finite(Sum), One(~Q.finite, xs, others=Q.finite)),
 ]
@@ -87,6 +98,12 @@ rules += [
     Rule(Q.finite(Product), All(Q.finite, xs)),
     Rule(~Q.finite(Product), Some(~Q.finite, xs, others=~Q.zero)),
     Rule(Q.extended_real(Product), All(Q.extended_real, xs)),
+    Rule(Q.extended_positive(Product),
+         Even(Q.extended_negative, xs, others=Q.extended_positive),
+         also=(Q.negative_infinite,)),
+    Rule(Q.extended_negative(Product),
+         Odd(Q.extended_negative, xs, others=Q.extended_positive),
+         also=(Q.positive_infinite,)),
 ]
 for p in (Q.rational, Q.algebraic, Q.complex):
     rules += [
@@ -149,6 +166,10 @@ rules += [
 
     Rule(Q.complex(Power), Q.complex(x), ~Q.zero(x), Q.complex(y)),
     Rule(Q.complex(Power), Q.complex(x), Q.nonnegative(y)),
+    Rule(Q.extended_nonnegative(Power), Q.extended_real(x), Q.even(y),
+         Q.positive(y), also=(Q.extended_real, Q.negative_infinite)),
+    Rule(Q.extended_positive(Power), Q.positive_infinite(x), Q.positive(y),
+         also=(Q.extended_real, Q.negative_infinite)),
     Rule(Q.finite(Power), Q.finite(x), ~Q.zero(x), Q.finite(y)),
     Rule(~Q.zero(Power), Q.finite(x), ~Q.zero(x), Q.finite(y)),
     Rule(Q.finite(Power), Q.finite(x), Q.finite(y), ~Q.negative(y)),
@@ -167,6 +188,13 @@ rules += [
     Rule(~Q.positive(exp(x)), Q.imaginary(x), ~Q.even(x/(I*pi))),
     Rule(~Q.negative(exp(x)), Q.real(x)),
     Rule(~Q.zero(exp(x)), Q.finite(x)),
+    Rule(Q.extended_positive(exp(x)), Q.extended_real(x), ~Q.negative_infinite(x),
+         also=(Q.zero, Q.extended_nonzero)),
+    Rule(Q.extended_nonnegative(exp(x)), Q.extended_real(x),
+         also=(Q.extended_real, Q.extended_negative, Q.negative_infinite,
+               Q.negative, Q.imaginary)),
+    Rule(~Q.positive_infinite(exp(x)), Q.extended_real(x),
+         ~Q.positive_infinite(x)),
     Rule(Q.real(exp(x)), Q.integer(x/(I*pi))),
     Rule(~Q.real(exp(x)), Q.imaginary(x), ~Q.integer(x/(I*pi))),
     Rule(Q.imaginary(exp(x)), Q.integer(2*x/(I*pi)), ~Q.integer(x/(I*pi))),
@@ -193,6 +221,7 @@ rules += [
     Rule(~Q.finite(log(x)), Q.infinite(x), also=(Q.complex,)),
     Rule(~Q.finite(log(x)), Q.zero(x), also=(Q.complex,)),
     Rule(Q.positive_infinite(log(x)), Q.positive_infinite(x)),
+    Rule(~Q.negative_infinite(log(x))),
 ]
 
 ### Trigonometric functions
@@ -233,7 +262,9 @@ rules += [
 rules += [
     Rule(Q.extended_nonnegative(Abs(x)), Q.commutative(x),
          also=(Q.extended_real, Q.extended_negative, Q.negative_infinite,
-               Q.negative)),
+               Q.negative, Q.imaginary)),
+    Rule(Q.extended_positive(Abs(x)), Q.commutative(x), ~Q.zero(x),
+         also=(Q.extended_nonzero,)),
     Rule(Q.nonnegative(Abs(x)), Q.finite(x),
          also=(Q.real, Q.imaginary, Q.complex, Q.finite)),
     Rule(~Q.negative(Abs(x))),
@@ -255,7 +286,15 @@ rules += [
          also=(Q.positive, Q.nonzero, Q.finite)),
 ]
 for f in (re, im):
-    rules += [Rule(Q.real(f(x)), Q.finite(x), also=(Q.complex,))]
+    rules += [
+        Rule(Q.real(f(x)), Q.finite(x), also=(Q.complex,)),
+        Rule(~Q.imaginary(f(x))),
+    ]
+rules += [
+    Rule(Q.zero(im(x)), Q.extended_real(x),
+         also=(Q.real, Q.complex, Q.finite, Q.extended_real)),
+    Rule(Q.extended_real(re(x)), Q.extended_real(x)),
+]
 
 ### Predicates of the same object
 

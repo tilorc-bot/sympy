@@ -2770,3 +2770,18 @@ def test_powers_and_inverse_functions():
     for e in (Add(2, -1, evaluate=False), Mul(-1, -1, evaluate=False),
               Pow(-1, 2, evaluate=False)):
         assert _ask_recursive(Q.composite(e)) is False
+
+
+def test_answers_which_hold_for_infinite_arguments():
+    for pred in (Q.imaginary, Q.negative, Q.extended_negative, Q.negative_infinite):
+        assert _ask_recursive(pred(Abs(x))) is False
+        assert _ask_recursive(pred(Abs(x) + 1)) is False
+        assert _ask_recursive(pred(exp(x)), Q.extended_real(x)) is False
+    assert _ask_recursive(Q.extended_positive(Abs(x) + 1)) is True
+    assert _ask_recursive(Q.extended_nonzero(Abs(x) + 1)) is True
+    assert _ask_recursive(
+        Q.zero(exp(x)), Q.extended_real(x) & ~Q.negative_infinite(x)) is False
+    assert _ask_recursive(Q.zero(im(x)), Q.extended_real(x)) is True
+    assert _ask_recursive(Q.imaginary(re(x))) is False
+    assert _ask_recursive(Q.negative_infinite(log(x))) is False
+    assert _ask_recursive(Q.complex(exp(x))) is None
