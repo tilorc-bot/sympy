@@ -2616,6 +2616,23 @@ def test_radical_root_evalf_prec():
     assert ask(Q.negative(r_neg)) is True
 
 
+def test_alternatives_about_one_expression():
+    assert _ask_recursive(Q.integer(x), Q.even(x) | Q.odd(x)) is True
+    assert _ask_recursive(Q.nonzero(x), Q.negative(x) | Q.positive(x)) is True
+    assert _ask_recursive(Q.zero(x), Q.negative(x) | Q.positive(x)) is False
+    assert _ask_recursive(Q.zero(x), Q.nonnegative(x) & Q.nonpositive(x)) is True
+    assert _ask_recursive(Q.negative(x), Q.real(x) >> Q.positive(x)) is False
+    assert _ask_recursive(Q.negative(x), Equivalent(Q.real(x), Q.positive(x))) is False
+    assert _ask_recursive(Q.negative(x), Xor(Q.real(x), Q.negative(x))) is False
+    assert _ask_recursive(Q.negative(x) & Q.integer(x),
+        assumptions=Q.real(x) >> Q.positive(x)) is False
+    assert _ask_recursive(Q.real(x) | Q.integer(x), Q.real(x) | Q.integer(x)) is True
+    assert _ask_recursive(Q.zero(exp(x)), Q.real(x) | Q.imaginary(x)) is False
+    assert _ask_recursive(Q.zero(exp(x)), Q.positive(x) | Q.negative(x)) is False
+    assert _ask_recursive(Q.real(x), Q.real(x) | Q.imaginary(x)) is None
+    assert _ask_recursive(Q.positive(x), Q.positive(x) | Q.positive(y)) is None
+
+
 # https://github.com/sympy/sympy/pull/30175
 @XFAIL
 def test_queries_require_satask():
@@ -2623,17 +2640,7 @@ def test_queries_require_satask():
     Queries that `ask` only answers through `satask`. `_ask_recursive`
     returns None for every assertion below.
     """
-    assert _ask_recursive(Q.integer(x), Q.even(x) | Q.odd(x)) is True
-    assert _ask_recursive(Q.nonzero(x), Q.negative(x) | Q.positive(x)) is True
-    assert _ask_recursive(Q.zero(x), Q.negative(x) | Q.positive(x)) is False
-    assert _ask_recursive(Q.zero(x), Q.nonnegative(x) & Q.nonpositive(x)) is True
     assert _ask_recursive(Q.zero(x) | Q.zero(y), Q.zero(x*y)) is True
-    assert _ask_recursive(Q.negative(x), Q.real(x) >> Q.positive(x)) is False
-    assert _ask_recursive(Q.negative(x), Equivalent(Q.real(x), Q.positive(x))) is False
-    assert _ask_recursive(Q.negative(x), Xor(Q.real(x), Q.negative(x))) is False
-    assert _ask_recursive(Q.negative(x) & Q.integer(x),
-        assumptions=Q.real(x) >> Q.positive(x)) is False
-    assert _ask_recursive(Q.real(x) | Q.integer(x), Q.real(x) | Q.integer(x)) is True
     assert _ask_recursive(Q.real(x) | ~Q.real(x)) is True
     assert _ask_recursive(Q.real(x) & ~Q.real(x)) is False
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.positive(y)) is False

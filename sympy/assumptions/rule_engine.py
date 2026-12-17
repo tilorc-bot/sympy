@@ -522,6 +522,8 @@ def _read_assumptions(assumptions):
                 if len(clause) == 1:
                     literal, = clause
                     literals.append((literal.lit, not literal.is_Not))
+                else:
+                    _read_alternatives(clause, numbers)
     for atom, value in literals:
         if not isinstance(atom, AppliedPredicate):
             continue
@@ -550,6 +552,27 @@ def _read_assumptions(assumptions):
             compared.setdefault(rest, []).append(
                 (Q.eq if true & ZERO else Q.ne, -number))
     return numbers, matrices, compared
+
+
+def _read_alternatives(clause, numbers):
+    """
+    What follows about one expression from each of the predicates of a
+    clause, such as ``Q.real(x) | Q.imaginary(x)``.
+    """
+    atoms = [literal.lit for literal in clause]
+    if not all(isinstance(atom, AppliedPredicate)
+               and atom.function in NumberProver.bits
+               and atom.arguments == atoms[0].arguments for atom in atoms):
+        return
+    true = false = ~0
+    for literal in clause:
+        t, f = NumberProver.implied(
+            NumberProver.bits[literal.lit.function], not literal.is_Not)
+        true &= t
+        false &= f
+    expr, = atoms[0].arguments
+    t, f = numbers.get(expr, (0, 0))
+    numbers[expr] = (t | true, f | false)
 
 
 def _symbol_facts(symbol):
