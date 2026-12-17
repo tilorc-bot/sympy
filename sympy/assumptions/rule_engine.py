@@ -322,6 +322,8 @@ class NumberProver(Prover):
         cls = type(expr)
         if cls in PLAIN_SYMBOLS:
             t, f = _symbol_facts(expr)
+        elif issubclass(cls, Symbol):
+            t, f = _subclass_facts(expr)
         elif issubclass(cls, ATOMIC_NUMBERS):
             t, f = _number_facts(expr)
         elif cls is Pow and isinstance(expr.args[0], Exp1):
@@ -601,6 +603,21 @@ def _symbol_facts(symbol):
     for name, value in symbol._assumptions.copy().items():
         bit = NumberProver.names.get(name)
         if bit is not None and value is not None:
+            t, f = NumberProver.implied(bit, value)
+            true |= t
+            false |= f
+    return true, false
+
+
+def _subclass_facts(symbol):
+    """
+    What a subclass of ``Symbol`` says of itself, which can be more than its
+    assumptions, as ``is_<name>``.
+    """
+    true = false = 0
+    for name, bit in NumberProver.names.items():
+        value = getattr(symbol, 'is_' + name, None)
+        if value is not None:
             t, f = NumberProver.implied(bit, value)
             true |= t
             false |= f

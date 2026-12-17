@@ -2832,3 +2832,21 @@ def test_zero_factor():
         assert _ask_recursive(Q.zero(e), Q.negative_infinite(x)) is True
         assert _ask_recursive(Q.hermitian(e), Q.negative_infinite(x)) is True
         assert _ask_recursive(Q.antihermitian(e), Q.negative_infinite(x)) is True
+
+
+def test_subclasses_of_symbol():
+    class Operator(Symbol):
+        def __new__(cls, name):
+            return Symbol.__new__(cls, name, commutative=False)
+
+    class Length(Symbol):
+        is_positive = True
+
+    a, b = Operator('a'), Operator('b')
+    assert _ask_recursive(Q.commutative(a)) is False
+    assert _ask_recursive(Q.finite(a)) is False
+    assert _ask_recursive(Q.nonzero(a*b)) is False
+    r = Length('r')
+    for pred in (Q.finite, Q.positive, Q.extended_positive, Q.hermitian):
+        assert _ask_recursive(pred(r)) is True
+    assert _ask_recursive(Q.infinite(r)) is False
