@@ -626,7 +626,7 @@ def _read_alternatives(clause, numbers):
 
 def _symbol_facts(symbol):
     true = false = 0
-    for name, value in symbol._assumptions.items():
+    for name, value in list(symbol._assumptions.items()):
         bit = NumberProver.names.get(name)
         if bit is not None and value is not None:
             t, f = NumberProver.implied(bit, value)
