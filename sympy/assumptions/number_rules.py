@@ -231,6 +231,9 @@ rules += [
 ### Other functions
 
 rules += [
+    Rule(Q.extended_nonnegative(Abs(x)), Q.commutative(x),
+         also=(Q.extended_real, Q.extended_negative, Q.negative_infinite,
+               Q.negative)),
     Rule(Q.nonnegative(Abs(x)), Q.finite(x),
          also=(Q.real, Q.imaginary, Q.complex, Q.finite)),
     Rule(~Q.negative(Abs(x))),
