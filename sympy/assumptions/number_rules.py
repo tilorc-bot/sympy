@@ -196,7 +196,7 @@ rules += [
     Rule(~Q.finite(Power), ~Q.finite(x), Q.extended_positive(y),
          also=(Q.positive, Q.negative, Q.zero, Q.real, Q.imaginary, Q.complex,
                Q.integer, Q.rational, Q.algebraic, Q.even)),
-    Rule(~Q.finite(Power), ~Q.commutative(x), ~Q.zero(y)),
+    Rule(~Q.finite(Power), ~Q.commutative(x), ~Q.zero(y), also=(Q.complex,)),
     Rule(Q.zero(Power), Q.infinite(x), Q.extended_negative(y),
          also=(Q.finite, Q.nonzero, Q.positive, Q.negative, Q.real,
                Q.integer, Q.even, Q.transcendental)),

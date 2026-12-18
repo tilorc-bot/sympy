@@ -2998,3 +2998,9 @@ def test_functions_of_a_vector():
     assert ask(Q.nonnegative(acos(N.i))) is None
     assert _ask_recursive(Q.positive(log(N.i))) is None
     assert _ask_recursive(Q.rational(log(x)), Q.zero(x - 1)) is True
+
+
+def test_complex_power_of_noncommutative_symbol():
+    d = Symbol('d', commutative=False)
+    assert _ask_recursive(Q.complex(1/d)) is False
+    assert ask(Q.complex(1/d)) is False

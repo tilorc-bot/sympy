@@ -484,11 +484,11 @@ R107 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), (1, POSITIVE|EV
 R108 = (WHEN, ((0, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C3)
 R109 = (WHEN, ((0, COMPLEX, ZERO, ((COMPLEX, True), (ZERO, False), )), (1, COMPLEX, 0, ((COMPLEX, True), )), ), (), C29)
 R110 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), (1, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C29)
-R111 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), (1, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C0)
-R112 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), (1, FINITE, 0, ((FINITE, True), )), ), (), C20)
-R113 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), (1, FINITE, NEGATIVE, ((FINITE, True), (NEGATIVE, False), )), ), (), C20)
-R114 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C21)
-R115 = (WHEN, ((0, 0, COMMUTATIVE, ((COMMUTATIVE, False), )), (1, 0, ZERO, ((ZERO, False), )), ), (), C21)
+R111 = (WHEN, ((0, 0, COMMUTATIVE, ((COMMUTATIVE, False), )), (1, 0, ZERO, ((ZERO, False), )), ), (), C21)
+R112 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), (1, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C0)
+R113 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), (1, FINITE, 0, ((FINITE, True), )), ), (), C20)
+R114 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), (1, FINITE, NEGATIVE, ((FINITE, True), (NEGATIVE, False), )), ), (), C20)
+R115 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C21)
 R116 = (WHEN, ((0, COMMUTATIVE, 0, ((COMMUTATIVE, True), )), (-5, ZERO, 0, ((ZERO, True), )), ), (), C23)
 R117 = (WHEN, ((0, RATIONAL, 0, ((RATIONAL, True), )), (-5, 0, ZERO, ((ZERO, False), )), ), (), C24)
 R118 = (WHEN, ((0, COMMUTATIVE, 0, ((COMMUTATIVE, True), )), (-5, ZERO, 0, ((ZERO, True), )), ), (), C25)
@@ -733,11 +733,11 @@ RULES = {
         TRANSCENDENTAL: (R104, R71,),
         POSITIVE_INFINITE: (R105,),
         NEGATIVE_INFINITE: (R106, R107, R108,),
-        COMPLEX: (R109, R110, R70,),
-        EXTENDED_REAL: (R107, R111, R108,),
-        EXTENDED_NONNEGATIVE: (R107, R111, R108,),
+        COMPLEX: (R109, R110, R70, R111,),
+        EXTENDED_REAL: (R107, R112, R108,),
+        EXTENDED_NONNEGATIVE: (R107, R112, R108,),
         EXTENDED_POSITIVE: (R108,),
-        FINITE: (R112, R113, R114, R70, R115, R71,),
+        FINITE: (R113, R114, R115, R70, R111, R71,),
     },
     acos: {
         RATIONAL: (R116, R117,),
