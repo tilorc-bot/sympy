@@ -20,6 +20,7 @@ from sympy.core import Add, E, Eq, Expr, I, Mul, Pow, Symbol, Wild, symbols
 from sympy.core.cache import clear_cache
 from sympy.functions.elementary.exponential import exp
 from sympy.matrices.expressions import MatrixSymbol, Trace
+from sympy.multipledispatch import MDNotImplementedError
 from sympy.testing.pytest import raises
 
 
@@ -141,6 +142,25 @@ def test_handlers_of_a_more_specific_class_come_first():
     assert _ask_recursive(Q.zero(MyAdd(t, 2))) is True
     assert _ask_recursive(Q.nonnegative(MyMul(t, 2))) is False
     assert _ask_recursive(Q.nonnegative(MyPow(t, 2))) is False
+
+
+def test_a_handler_which_declines_passes_the_question_on():
+    class MyAdd(Add):
+        pass
+
+    class MyMul(Mul):
+        pass
+
+    class MyPow(Pow):
+        pass
+
+    def decline(expr, assumptions):
+        raise MDNotImplementedError
+
+    s, t = symbols('s t', positive=True)
+    for cls in (MyAdd, MyMul, MyPow):
+        Q.real.register(cls)(decline)
+        assert _ask_recursive(Q.real(cls(s, t))) is True
 
 
 def test_held_power_of_e_uses_the_handlers_of_pow():

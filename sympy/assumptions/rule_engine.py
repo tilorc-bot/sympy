@@ -24,7 +24,8 @@ itself.
 ``sympy.assumptions.rule_compiler`` explains how rules are written. Handlers
 registered to a predicate (``sympy.assumptions.handlers``) are used together
 with the rules of the same class. As with multiple dispatch, only the handler
-and the rules of the most specific class which has either are used, followed
+and the rules of the most specific class which has either are used, or those
+of the next class if the handler raises ``MDNotImplementedError``, followed
 by what holds for any number, or any matrix.
 """
 from __future__ import annotations
@@ -58,6 +59,7 @@ from sympy.logic.boolalg import (And, BooleanFalse, BooleanTrue, Equivalent,
 from sympy.matrices.expressions.matexpr import MatrixExpr
 from sympy.matrices.expressions.matmul import MatMul
 from sympy.matrices.expressions.special import GenericIdentity, GenericZeroMatrix
+from sympy.multipledispatch import MDNotImplementedError
 
 
 # Kinds of steps which are not in the generated tables
@@ -139,7 +141,11 @@ class Prover:
                     self.learn(facts, bit, value)
                     return value
 
-        for step in facts.steps.get(bit, ()):
+        return self._try(facts.steps.get(bit, ()), bit, facts)
+
+    def _try(self, steps, bit, facts):
+        """Try the steps in order until the predicate is decided."""
+        for step in steps:
             kind = step[0]
             if kind == WHEN:
                 _, premises, equalities, conclusion = step
@@ -151,7 +157,14 @@ class Prover:
             elif kind == COUNT:
                 self._count(step, facts)
             elif kind == HANDLER:
-                value = self._call(step[1], facts.expr)
+                try:
+                    value = step[1](facts.expr,
+                                    assumptions=self.query.assumptions)
+                except MDNotImplementedError:
+                    self._try(step[2], bit, facts)
+                    value = None
+                except NotImplementedError:
+                    value = None
                 if value is not None:
                     self.learn(facts, bit, value)
             elif kind == OLD_ASSUMPTION:
@@ -228,13 +241,6 @@ class Prover:
                                 CONSTANTS[constant]) is value
                    for index, constant, value in equalities)
 
-    def _call(self, handler, expr):
-        try:
-            value = handler(expr, assumptions=self.query.assumptions)
-        except NotImplementedError:
-            return None
-        return None if value is None else bool(value)
-
     @classmethod
     def steps_for(cls, expr_class, rules_of=None):
         """
@@ -258,7 +264,8 @@ class Prover:
         return steps
 
     @classmethod
-    def specific_steps(cls, pred, bit, expr_class, rules_of):
+    def specific_steps(cls, pred, bit, expr_class, rules_of, start=0,
+                       declined=()):
         """
         The handler and the rules of the most specific class which has either
         for the predicate, with the rules of ``rules_of`` for the class itself.
@@ -267,26 +274,37 @@ class Prover:
         before the handler.
 
         For the predicates in ``passed_on``, the rules of the class are
-        followed by what a class without rules has.
+        followed by what a class without rules has. If the handler raises
+        ``MDNotImplementedError``, what the next class would have had is
+        tried: the classes from ``start`` in the MRO, without the handlers of
+        the classes in ``declined``.
         """
         chosen = next((c for c, in pred.handler.ordering
-                       if issubclass(expr_class, c) and c is not cls.general),
-                      None)
+                       if issubclass(expr_class, c) and c is not cls.general
+                       and c not in declined), None)
+
+        def handler(c):
+            passed_to = cls.specific_steps(pred, bit, expr_class, rules_of, i,
+                                           declined + (c,))
+            return (HANDLER, pred.handler.funcs[c,], tuple(passed_to))
+
         steps = []
-        for c in expr_class.__mro__:
+        i = start
+        for c in expr_class.__mro__[start:]:
             if c is cls.general or (chosen is not None
                                     and not issubclass(c, chosen)):
                 break
+            i += 1
             if c is Expr and c is not chosen:
                 steps += cls.old_assumption(expr_class, pred)
             rules = cls.class_rules(c, bit, expr_class, rules_of)
             if c is chosen:
-                return steps + [(HANDLER, pred.handler.funcs[c,])] + rules
+                return steps + [handler(c)] + rules
             steps += rules
             if rules and pred.name not in cls.passed_on.get(c, ()):
                 return steps
         if chosen is not None:
-            steps.append((HANDLER, pred.handler.funcs[chosen,]))
+            steps.append(handler(chosen))
         return steps
 
     @classmethod
@@ -299,7 +317,7 @@ class Prover:
     def general_steps(cls, pred, bit, expr_class):
         """What holds for any expression of the kind, last."""
         handler = pred.handler.funcs.get((cls.general,))
-        steps = [] if handler is None else [(HANDLER, handler)]
+        steps = [] if handler is None else [(HANDLER, handler, ())]
         return steps + list(cls.rules.get(cls.general, {}).get(bit, ()))
 
     @classmethod
