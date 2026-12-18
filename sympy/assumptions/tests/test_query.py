@@ -2963,3 +2963,10 @@ def test_powers_which_are_algebraic_or_extended_real():
                           Q.positive(y) & Q.negative_infinite(x)) is True
     assert _ask_recursive(Q.extended_real(I*oo)) is False
     assert _ask_recursive(Q.extended_real(1 + I*oo)) is False
+
+
+def test_assumed_is_true():
+    for q in (Q.is_true(x), Q.is_true(~x)):
+        assert _ask_recursive(q, q) is True
+        assert _ask_recursive(q, ~q) is False
+        assert _ask_recursive(q) is None

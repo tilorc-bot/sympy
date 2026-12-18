@@ -484,10 +484,11 @@ class Query:
     def __init__(self, assumptions):
         self.assumptions = assumptions
         assumed = _read_assumptions(assumptions)
-        self.assumed_numbers, self.assumed_matrices, self.compared = assumed
+        (self.assumed_numbers, self.assumed_matrices, self.compared,
+         assumed_others) = assumed
         self._numbers = None
         self._matrices = None
-        self.others = {}
+        self.others = dict(assumed_others)
 
     @property
     def numbers(self):
@@ -511,7 +512,8 @@ class Query:
             if bit is not None:
                 return self.matrices.ask(bit, self.matrices.facts_of(args[0]))
             if pred == Q.is_true and not args[0].is_Symbol:
-                return self.prove(args[0])
+                value = self.others.get(Q.is_true(args[0]))
+                return self.prove(args[0]) if value is None else value
         proposition = pred(*args)
         if proposition not in self.others:
             self.others[proposition] = None
@@ -576,14 +578,16 @@ def _build(template, args):
 def _read_assumptions(assumptions):
     """
     The predicates of numbers and of matrices which are assumed to be true and
-    false of each expression, and the numbers with which expressions are
-    compared.
+    false of each expression, the numbers with which expressions are
+    compared, and the other predicates which are assumed to be true or false,
+    such as ``Q.is_true(x)``.
     """
     numbers = {}
     matrices = {}
     compared = {}
+    others = {}
     if assumptions is True or assumptions is S.true:
-        return numbers, matrices, compared
+        return numbers, matrices, compared, others
     literals = []
     for part in And.make_args(assumptions):
         atom = part.args[0] if isinstance(part, Not) else part
@@ -600,14 +604,17 @@ def _read_assumptions(assumptions):
         if not isinstance(atom, AppliedPredicate):
             continue
         pred, args = atom.function, atom.arguments
-        if len(args) == 1:
+        if len(args) == 1 and (pred in NumberProver.bits
+                               or pred in MatrixProver.bits):
             for prover, assumed in ((NumberProver, numbers), (MatrixProver, matrices)):
                 bit = prover.bits.get(pred)
                 if bit is not None:
                     t, f = prover.implied(bit, value)
                     true, false = assumed.get(args[0], (0, 0))
                     assumed[args[0]] = (true | t, false | f)
-        elif isinstance(atom, AppliedBinaryRelation):
+        elif not isinstance(atom, AppliedBinaryRelation):
+            others[atom] = value
+        else:
             if not value:
                 atom = atom.negated
                 if not isinstance(atom, AppliedBinaryRelation):
@@ -623,7 +630,7 @@ def _read_assumptions(assumptions):
             number, rest = expr.as_coeff_Add()
             compared.setdefault(rest, []).append(
                 (Q.eq if true & ZERO else Q.ne, -number))
-    return numbers, matrices, compared
+    return numbers, matrices, compared, others
 
 
 def _read_alternatives(clause, numbers):
