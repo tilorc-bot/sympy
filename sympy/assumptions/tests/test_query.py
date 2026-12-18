@@ -2863,6 +2863,11 @@ def test_numbers_with_an_infinity_are_not_evaluated():
     for pred in (Q.real, Q.hermitian, Q.nonzero, Q.nonnegative):
         assert _ask_recursive(pred(v)) is None
     assert _ask_recursive(Q.positive(pi - 3)) is True
+    k = Symbol('k')
+    for u in (Sum(2**-k, (k, 1, oo)), Integral(exp(-k), (k, 0, oo))):
+        assert _ask_recursive(Q.even(u)) is False
+        assert _ask_recursive(Q.positive(u)) is True
+        assert _ask_recursive(Q.nonzero(u)) is True
 
 
 def test_logarithm_with_a_base():

@@ -6,7 +6,9 @@ from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
-from sympy.core import Basic, S
+from sympy.concrete.expr_with_limits import ExprWithLimits
+from sympy.core import Basic
+from sympy.core.numbers import ComplexInfinity, Infinity, NaN, NegativeInfinity
 from sympy.core.logic import _fuzzy_group
 
 from ..predicates.common import CommutativePredicate, IsTruePredicate
@@ -32,10 +34,21 @@ def _evaluable(expr):
     """
     Whether the expression is a number which can be evaluated numerically. A
     number with an infinity or nan in it cannot: evaluation does not tell
-    infinities apart, and raises for some of them.
+    infinities apart, and raises for some of them. The limits of a sum or an
+    integral are not part of its value and may be infinite.
     """
-    return expr.is_number and not expr.has(
-        S.Infinity, S.NegativeInfinity, S.ComplexInfinity, S.NaN)
+    return expr.is_number and not _has_infinity(expr)
+
+
+def _has_infinity(expr):
+    if isinstance(expr, _INFINITIES):
+        return True
+    if isinstance(expr, ExprWithLimits):
+        return _has_infinity(expr.function)
+    return any(_has_infinity(arg) for arg in expr.args)
+
+
+_INFINITIES = (Infinity, NegativeInfinity, ComplexInfinity, NaN)
 
 
 def test_closed_group(expr, assumptions, key):
