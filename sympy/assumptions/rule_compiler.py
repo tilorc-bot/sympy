@@ -35,9 +35,6 @@ runs when a query is answered. The compiler does the following.
 - Rules which read the arguments of a sum or product in the same way are merged
   into one loop.
 - Rules are indexed by class and by predicate, cheapest first.
-- The number of arguments of the patterns of a class is recorded, unless it
-  is a ``WildSeq``, so that rules such as those for ``log(x)`` are not used
-  for ``log(x, b)``.
 """
 from __future__ import annotations
 
@@ -266,7 +263,6 @@ class Compiler:
         self.terms = []
         self.constants = []
         self.declared = defaultdict(int)
-        self.arity = {}
         heads = defaultdict(int)
         self.table = defaultdict(lambda: defaultdict(list))
         merged = {}
@@ -278,7 +274,6 @@ class Compiler:
                 declared |= self.bits[pred]
             self.declared[cls] |= declared
             premises, equalities, across, counted = key
-            self.record_arity(cls, rule, counted)
             if counted is None:
                 merged[cls, key, conclusion] = [conclusion]
                 heads[cls, key, conclusion] |= declared
@@ -304,19 +299,6 @@ class Compiler:
         for by_bit in self.table.values():
             for nodes in by_bit.values():
                 nodes.sort(key=self.cost)
-
-    def record_arity(self, cls, rule, counted):
-        """
-        The number of arguments of the pattern, or ``None`` for a class with a
-        loop over its arguments, which can have any number of them.
-        """
-        if cls in (object, MatrixExpr) or self.arity.get(cls, 0) is None:
-            return
-        head, _ = self.literal(rule.head)
-        n = None if counted is not None else len(head.arguments[0].args)
-        if n is not None and self.arity.setdefault(cls, n) != n:
-            raise ValueError(f'{rule} has another number of arguments')
-        self.arity[cls] = n
 
     @staticmethod
     def stop(others, outcomes):
@@ -537,10 +519,7 @@ class Writer:
                               width=100, initial_indent=' '*8,
                               subsequent_indent=' '*12)
             lines.append('    },')
-        arity = {c.__name__: n for c in by_name
-                 if (n := compiler.arity.get(c)) is not None}
-        return '\n'.join([self.block(f'{prefix}DECLARED', declared),
-                          self.block(f'{prefix}ARITY', arity), *lines, '}', ''])
+        return '\n'.join([self.block(f'{prefix}DECLARED', declared), *lines, '}', ''])
 
     def definitions(self):
         """What the tables of rules refer to."""

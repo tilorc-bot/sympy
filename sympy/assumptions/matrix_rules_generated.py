@@ -298,22 +298,6 @@ DECLARED = {
         SYMMETRIC|INVERTIBLE|POSITIVE_DEFINITE|UPPER_TRIANGULAR|LOWER_TRIANGULAR|DIAGONAL|FULLRANK|INTEGER_ELEMENTS,
 }
 
-ARITY = {
-    Adjoint: 1,
-    Conjugate: 1,
-    Determinant: 1,
-    DiagMatrix: 1,
-    DiagonalMatrix: 1,
-    Identity: 1,
-    Inverse: 2,
-    MatPow: 2,
-    Mul: 2,
-    OneMatrix: 2,
-    Trace: 1,
-    Transpose: 1,
-    ZeroMatrix: 2,
-}
-
 RULES = {
     Adjoint: {
         INVERTIBLE: (R0, R1,),
@@ -489,12 +473,6 @@ SCALAR_DECLARED = {
     Determinant: REAL|COMPLEX|INTEGER|FINITE|POSITIVE|NEGATIVE|ZERO|NONZERO|NONPOSITIVE|NONNEGATIVE,
     MatrixElement: REAL|COMPLEX|INTEGER|FINITE,
     Trace: REAL|COMPLEX|INTEGER|FINITE|NEGATIVE|NONNEGATIVE,
-}
-
-SCALAR_ARITY = {
-    Determinant: 1,
-    MatrixElement: 3,
-    Trace: 1,
 }
 
 SCALAR_RULES = {

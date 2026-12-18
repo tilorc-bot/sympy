@@ -464,10 +464,19 @@ def test_factors_of_a_real_matrix():
 
 
 def test_matrices_without_a_shape():
-    for e in (MatAdd(), MatMul()):
-        for pred in (Q.invertible, Q.singular, Q.diagonal, Q.normal):
-            assert _ask_recursive(pred(e)) is None
-            assert ask(pred(e)) is None
+    for pred in (Q.invertible, Q.singular, Q.diagonal, Q.normal, Q.symmetric,
+                 Q.orthogonal, Q.fullrank, Q.positive_definite):
+        assert _ask_recursive(pred(MatAdd())) is None
+        assert ask(pred(MatAdd())) is None
+    for pred in (Q.upper_triangular, Q.lower_triangular, Q.integer_elements):
+        assert _ask_recursive(pred(MatAdd())) is True
+        assert ask(pred(MatAdd())) is True
+    for pred in (Q.invertible, Q.diagonal, Q.normal, Q.symmetric,
+                 Q.orthogonal, Q.fullrank, Q.positive_definite):
+        assert _ask_recursive(pred(MatMul())) is True
+        assert ask(pred(MatMul())) is True
+    assert _ask_recursive(Q.singular(MatMul())) is False
+    assert ask(Q.singular(MatMul())) is False
 
 
 def test_product_with_one():

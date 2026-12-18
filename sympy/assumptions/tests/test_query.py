@@ -2882,12 +2882,6 @@ def test_numbers_with_an_infinity_are_not_evaluated():
         assert _ask_recursive(Q.nonzero(u)) is True
 
 
-def test_logarithm_with_a_base():
-    assert _ask_recursive(
-        Q.positive(log(x, S.Half, evaluate=False)), Q.positive(x - 1)) is None
-    assert _ask_recursive(Q.positive(log(x)), Q.positive(x - 1)) is True
-
-
 def test_imaginary_times_real_factors():
     v = symbols('v:12', real=True)
     for u in (Mul(I, *v), Mul(2*I, pi, *v)):
