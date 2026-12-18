@@ -2970,3 +2970,14 @@ def test_assumed_is_true():
         assert _ask_recursive(q, q) is True
         assert _ask_recursive(q, ~q) is False
         assert _ask_recursive(q) is None
+
+
+def test_product_with_an_infinite_factor():
+    assert _ask_recursive(Q.nonzero(x*y), Q.infinite(x)) is False
+    assert _ask_recursive(Q.nonzero(oo*x)) is False
+    assert _ask_recursive(Q.complex(oo*x), Q.real(x)) is False
+    p = Mul(oo, oo, evaluate=False)
+    for pred in (Q.nonzero, Q.complex):
+        assert _ask_recursive(pred(p)) is False
+        assert ask(pred(p)) is False
+    assert ask(Q.negative(p)) is False

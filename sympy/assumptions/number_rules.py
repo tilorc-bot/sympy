@@ -115,6 +115,12 @@ for p in (Q.rational, Q.algebraic, Q.complex):
         Rule(p(Product), All(p, xs)),
         Rule(~p(Product), One(~p, xs, others=(p, ~Q.zero))),
     ]
+# Infinite, or nan as for 0*oo. Tried after the rules above, which decide
+# these predicates more often.
+rules += [
+    Rule(~Q.complex(Product), Some(Q.infinite, xs),
+         also=(Q.nonzero,)),
+]
 
 ### Powers
 
