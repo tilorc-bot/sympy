@@ -212,3 +212,10 @@ def test_real_product_is_decided_before_asking_for_zero_factors():
     v = symbols('v:3', real=True)
     assert _ask_recursive(Q.real(Mul(I, *v)), Q.zero(v[0])) is True
 
+
+
+def test_old_assumption_of_a_sum_is_looked_up_before_its_rules():
+    p = symbols('p:3', positive=True)
+    query = Query(True)
+    assert query.prove(Q.zero(Add(*p))) is False
+    assert p[0] not in query.numbers.facts

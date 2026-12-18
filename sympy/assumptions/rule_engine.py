@@ -100,8 +100,8 @@ class Prover:
     #: The class of what holds for any expression of the kind. Its
     #: superclasses are of another kind.
     general: type
-    #: The predicates of some classes which are decided by the rules of the
-    #: class and then as for a class without rules.
+    #: The predicates of some classes which are decided as for a class
+    #: without rules and then by the rules of the class.
     passed_on: dict[type, tuple[str, ...]] = {}
 
     def __init__(self, query, assumed):
@@ -273,11 +273,10 @@ class Prover:
         Above ``Expr`` there are no rules, and ``expr.is_<name>`` is looked up
         before the handler.
 
-        For the predicates in ``passed_on``, the rules of the class are
-        followed by what a class without rules has. If the handler raises
-        ``MDNotImplementedError``, what the next class would have had is
-        tried: the classes from ``start`` in the MRO, without the handlers of
-        the classes in ``declined``.
+        If the handler raises ``MDNotImplementedError``, what the next class
+        would have had is tried: the classes from ``start`` in the MRO,
+        without the handlers of the classes in ``declined``. For the
+        predicates in ``passed_on``, that comes before the rules of the class.
         """
         chosen = next((c for c, in pred.handler.ordering
                        if issubclass(expr_class, c) and c is not cls.general
@@ -300,9 +299,11 @@ class Prover:
             rules = cls.class_rules(c, bit, expr_class, rules_of)
             if c is chosen:
                 return steps + [handler(c)] + rules
-            steps += rules
-            if rules and pred.name not in cls.passed_on.get(c, ()):
-                return steps
+            if rules and pred.name in cls.passed_on.get(c, ()):
+                return steps + cls.specific_steps(
+                    pred, bit, expr_class, rules_of, i, declined) + rules
+            if rules:
+                return steps + rules
         if chosen is not None:
             steps.append(handler(chosen))
         return steps
@@ -344,9 +345,10 @@ class NumberProver(Prover):
         'nonpositive', 'real', 'imaginary', 'complex', 'integer', 'rational',
         'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite')
 
-    # Those which have rules for these classes, and are then decided as for
-    # a class without rules, by is_<name> and the handler of Basic, which
-    # decide more of them than the rules.
+    # Those which have rules for these classes, but are first decided as
+    # for a class without rules, by is_<name> and the handler of Basic. These
+    # decide more of them than the rules, and is_<name> is cached between
+    # queries.
     passed_on = {
         Add: ('zero', 'nonnegative', 'nonpositive', 'odd'),
         Mul: ('odd',),
