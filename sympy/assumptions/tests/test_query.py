@@ -2252,6 +2252,8 @@ def test_algebraic():
     assert _ask_recursive(Q.algebraic(pi**n),Q.integer(n) & Q.positive(n)) is False
     assert _ask_recursive(Q.algebraic(x**y),Q.algebraic(x) & Q.rational(y)) is None
     assert _ask_recursive(Q.algebraic(x**y), Q.algebraic(x) & Q.rational(y) & Q.positive(y)) is True
+    assert _ask_recursive(Q.algebraic((1 + I)**sqrt(2))) is False
+    assert _ask_recursive(Q.algebraic((1 + sqrt(2))**I)) is False
 
 
 
