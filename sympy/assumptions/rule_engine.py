@@ -632,7 +632,8 @@ def _read_alternatives(clause, numbers):
     clause, such as ``Q.real(x) | Q.imaginary(x)``.
     """
     atoms = [literal.lit for literal in clause]
-    if not all(isinstance(atom, AppliedPredicate)
+    # An empty clause is false: the assumptions contradict each other.
+    if not atoms or not all(isinstance(atom, AppliedPredicate)
                and atom.function in NumberProver.bits
                and atom.arguments == atoms[0].arguments for atom in atoms):
         return

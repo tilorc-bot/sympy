@@ -2942,3 +2942,9 @@ def test_zero_to_an_infinite_power():
             assert _ask_recursive(pred(p)) is False
     for pred in (Q.zero, Q.real, Q.integer):
         assert _ask_recursive(pred(exp(-oo, evaluate=False))) is True
+
+
+def test_false_assumptions():
+    assert ask(Q.positive(1), False) is True
+    assert _ask_recursive(Q.positive(1), False) is True
+    assert _ask_recursive(Q.real(x), False) is None
