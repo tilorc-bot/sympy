@@ -2138,6 +2138,10 @@ def test_real_functions():
     assert _ask_recursive(Q.real(exp(2*pi*I, evaluate=False))) is True
     assert _ask_recursive(Q.real(exp(pi*I, evaluate=False))) is True
     assert _ask_recursive(Q.real(exp(pi*I/2, evaluate=False))) is False
+    assert _ask_recursive(Q.real(exp(1 + I))) is False
+    assert _ask_recursive(Q.nonzero(exp(1 + I))) is False
+    assert _ask_recursive(Q.nonzero(exp(3 + I*pi/3))) is False
+    assert _ask_recursive(Q.real(exp(1 + pi*I, evaluate=False))) is True
 
     # logarithm
     assert _ask_recursive(Q.real(log(I))) is False

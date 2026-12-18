@@ -223,6 +223,8 @@ rules += [
          ~Q.positive_infinite(x)),
     Rule(Q.real(exp(x)), Q.integer(x/(I*pi))),
     Rule(~Q.real(exp(x)), Q.imaginary(x), ~Q.integer(x/(I*pi))),
+    Rule(Q.real(exp(x)), Q.complex(x), Q.integer(im(x)/pi)),
+    Rule(~Q.real(exp(x)), Q.complex(x), ~Q.integer(im(x)/pi)),
     Rule(Q.imaginary(exp(x)), Q.integer(2*x/(I*pi)), ~Q.integer(x/(I*pi))),
     Rule(~Q.imaginary(exp(x)), Q.real(x)),
     Rule(~Q.imaginary(exp(x)), Q.integer(x/(I*pi))),
