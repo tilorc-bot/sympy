@@ -24,6 +24,10 @@ __all__ = [
 
 def _PrimePredicate_number(expr, assumptions):
     # helper method
+    # TODO: round() raises TypeError for a number which is not evaluated, and
+    # that is taken to mean that it is not prime: Q.prime(UnevaluatedExpr(2))
+    # and Q.prime(Mod(7, 5, evaluate=False)) are False. round() raises
+    # ValueError for Integral(x, (x, -1, 1)), which is not caught.
     exact = not expr.atoms(Float)
     try:
         i = int(expr.round())
@@ -55,6 +59,10 @@ def _(expr, assumptions):
 
 def _EvenPredicate_number(expr, assumptions):
     # helper method
+    # TODO: round() raises TypeError for a number which is not evaluated, and
+    # that is taken to mean that it is not even: Q.even(UnevaluatedExpr(0)) is
+    # False, and so Q.odd(Mod(10, 5, evaluate=False)) is True. round() raises
+    # ValueError for Integral(x, (x, -1, 1)), which is not caught.
     if isinstance(expr, (float, Float)):
         if int_valued(expr):
             return None

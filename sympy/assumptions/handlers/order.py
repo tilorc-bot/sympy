@@ -30,6 +30,9 @@ __all__ = [
 # NegativePredicate
 
 def _number_sign(expr, positive):
+    # TODO: this raises for some numbers. as_real_imag raises GeneratorsNeeded
+    # for Pow(exp(I), 0, evaluate=False), and evalf raises TypeError for the
+    # imaginary part of the divergent Integral(1/x**2, (x, -1, 1)).
     r, i = expr.as_real_imag()
     if r is S.NaN or i is S.NaN:
         return
@@ -66,6 +69,9 @@ def _(expr, assumptions):
         return False
     if _evaluable(expr):
         # if there are no symbols just evalf
+        # TODO: a number is nonzero only if it is real, but this gives True
+        # when either part is not 0 and Q.real is not known to be False:
+        # Q.nonzero(Integral(I*x, (x, 0, 1))) is True, and its value is I/2.
         i = expr.evalf(2)
         def nonz(i):
             if getattr(i, '_prec', 1) != 1:

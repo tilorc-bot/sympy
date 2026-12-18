@@ -242,6 +242,9 @@ rules += [
     Rule(~Q.rational(exp(x)), Q.rational(x), ~Q.zero(x), also=(Q.integer,)),
     Rule(~Q.algebraic(exp(x)), Q.algebraic(x), ~Q.zero(x)),
 
+    # TODO: these are also used for a log(x, b) with two arguments which is
+    # not evaluated, for which they are false: Q.positive(log(x, 1/2)) given
+    # Q.positive(x - 1) is True.
     Rule(Q.real(log(x)), Q.positive(x)),
     Rule(~Q.real(log(x)), ~Q.positive(x)),
     # x - 1 is only built for a number: it raises for a vector.

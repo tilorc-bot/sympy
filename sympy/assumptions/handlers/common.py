@@ -20,6 +20,9 @@ __all__ = ['CommutativePredicate', 'IsTruePredicate', 'test_closed_group']
 
 @CommutativePredicate.register(Basic)
 def _(expr, assumptions):
+    # TODO: an expression with a noncommutative argument can be commutative
+    # under the assumptions: with a noncommutative d, Q.commutative(x*d)
+    # given Q.zero(x) is False, and x*d is 0.
     if expr.is_commutative is False:
         return False
     for arg in expr.args:

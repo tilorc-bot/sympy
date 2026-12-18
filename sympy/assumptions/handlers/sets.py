@@ -33,6 +33,10 @@ __all__ = [
 
 def _IntegerPredicate_number(expr, assumptions):
     # helper function
+        # TODO: round() raises TypeError for a number which is not evaluated,
+        # and that is taken to mean that it is not an integer:
+        # Q.integer(UnevaluatedExpr(2) + 1) is False. round() raises
+        # ValueError for Integral(x, (x, -1, 1)), which is not caught.
         try:
             i = int(expr.round())
             if not (expr - i).equals(0):
@@ -70,6 +74,8 @@ def _(expr, assumptions):
 # RealPredicate
 
 def _RealPredicate_number(expr, assumptions):
+    # TODO: evalf raises TypeError for the imaginary part of the divergent
+    # Integral(1/x**2, (x, -1, 1)).
     # let as_real_imag() work first since the expression may
     # be simpler to evaluate
     i = expr.as_real_imag()[1].evalf(2)
@@ -196,6 +202,8 @@ def _(mat, assumptions):
 # ImaginaryPredicate
 
 def _Imaginary_number(expr, assumptions):
+    # TODO: evalf raises TypeError for the real part of the divergent
+    # Integral(1/x**2, (x, -1, 1)).
     # let as_real_imag() work first since the expression may
     # be simpler to evaluate
     r = expr.as_real_imag()[0].evalf(2)
