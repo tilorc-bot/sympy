@@ -63,8 +63,8 @@ for p in (Q.upper_triangular, Q.lower_triangular, Q.diagonal):
     rules += [
         Rule(p(MatMul(*Xs)), All(p, Xs)),
         Rule(p(MatAdd(*Xs)), All(p, Xs)),
-        Rule(p(Inverse(X)), p(X)),
     ]
+    rules += Iff(p(Inverse(X)), p(X))
 for p in (Q.symmetric, Q.upper_triangular, Q.lower_triangular, Q.diagonal):
     rules += [Rule(p(Scaled), p(X))]
 for p in (Q.invertible, Q.fullrank):
@@ -92,6 +92,8 @@ for p, q in ((Q.integer_elements, Q.integer), (Q.real_elements, Q.real),
     ]
     rules += Iff(p(Transpose(X)), p(X))
 rules += [Rule(Q.complex_elements(Inverse(X)), Q.complex_elements(X))]
+for p, q in ((Q.real_elements, Q.real), (Q.complex_elements, Q.complex)):
+    rules += [Rule(~p(Scaled), ~p(X), q(y), ~Q.zero(y))]
 
 for p in (Q.symmetric, Q.upper_triangular, Q.lower_triangular, Q.diagonal,
           Q.real_elements, Q.complex_elements):
@@ -116,7 +118,7 @@ rules += Iff(Q.symmetric(Inverse(X)), Q.symmetric(X))
 for p in (Q.orthogonal, Q.symmetric, Q.positive_definite):
     rules += Iff(p(Transpose(X)), p(X))
 for p in (Q.orthogonal, Q.unitary, Q.positive_definite):
-    rules += [Rule(p(Inverse(X)), p(X))]
+    rules += Iff(p(Inverse(X)), p(X))
 for f in (Transpose, Adjoint, Conjugate):
     for p in (Q.invertible, Q.unitary, Q.fullrank, Q.diagonal):
         rules += Iff(p(f(X)), p(X))

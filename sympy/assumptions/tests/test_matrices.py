@@ -486,3 +486,13 @@ def test_full_slice():
         assert _ask_recursive(pred(X[:, :]), pred(X)) is True
     assert _ask_recursive(Q.fullrank(Y[:, :]), ~Q.fullrank(Y)) is False
     assert _ask_recursive(Q.invertible(X[:1, :1]), ~Q.invertible(X)) is None
+
+
+def test_inverse_and_negative_both_ways():
+    for pred in (Q.diagonal, Q.upper_triangular, Q.lower_triangular,
+                 Q.unitary, Q.orthogonal, Q.positive_definite):
+        assert _ask_recursive(pred(X.I), ~pred(X)) is False
+    for pred in (Q.real_elements, Q.complex_elements, Q.integer_elements):
+        assert _ask_recursive(pred(-X), ~pred(X)) is False
+        assert _ask_recursive(pred(-X), pred(X)) is True
+    assert _ask_recursive(Q.integer_elements(2*X), ~Q.integer_elements(X)) is None

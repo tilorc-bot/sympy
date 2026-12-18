@@ -398,6 +398,14 @@ for _predicate, _cls in (
 
 _register_factorization_elements(Q.complex_elements, ComplexElementsPredicate)
 
+@IntegerElementsPredicate.register(MatMul)
+def _(expr, assumptions):
+    """The negative of a matrix has integer elements if it has."""
+    coeff, matrices = expr.as_coeff_matrices()
+    if coeff is S.NegativeOne:
+        return _ask_recursive(Q.integer_elements(_product(matrices)),
+                              assumptions)
+
 # The eigenvalues and eigenvectors of a real matrix, and the Cholesky factors
 # of one which is not positive definite, need not be real.
 _REAL_FACTORS = (LofLU, UofLU, QofQR, RofQR, UofSVD, SofSVD, VofSVD)
