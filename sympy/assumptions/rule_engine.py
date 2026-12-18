@@ -268,17 +268,25 @@ class Prover:
         if there is none for a more specific class.
         """
         specific = handled = 0
+        # Virtual superclasses, such as abstract base classes, come after the
+        # classes which are their subclasses.
+        virtual = []
         for pred, bit in cls.bits.items():
             for types, handler in pred.handler.funcs.items():
-                # Virtual superclasses, such as abstract base classes
                 if (len(types) == 1 and types[0] not in expr_class.__mro__
                         and issubclass(expr_class, types[0])):
-                    steps[bit].append((HANDLER, handler))
-                    handled |= bit
+                    virtual.append((types[0], bit, handler))
         for c in expr_class.__mro__:
             general = issubclass(Expr, c)
+            for v in virtual[:]:
+                if not issubclass(c, v[0]):
+                    steps[v[1]].append((HANDLER, v[2]))
+                    handled |= v[1]
+                    virtual.remove(v)
             if c is Expr:
                 cls.add_old_assumptions(expr_class, steps, specific)
+            elif c in (Add, Mul, Pow):
+                cls.add_compound_old_assumptions(c, steps)
             found = 0
             for pred, bit in cls.bits.items():
                 handler = pred.handler.funcs.get((c,))
@@ -295,9 +303,15 @@ class Prover:
                     specific |= cls.declared.get(rules_class, 0)
                     for bit, rules in cls.rules.get(rules_class, {}).items():
                         steps[bit].extend(rules)
+        for _, bit, handler in virtual:
+            steps[bit].append((HANDLER, handler))
 
     @classmethod
     def add_old_assumptions(cls, expr_class, steps, specific):
+        pass
+
+    @classmethod
+    def add_compound_old_assumptions(cls, compound, steps):
         pass
 
 
@@ -320,9 +334,9 @@ class NumberProver(Prover):
         'nonpositive', 'real', 'imaginary', 'complex', 'integer', 'rational',
         'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite')
 
-    # Those which are looked up first for a sum, product or power. The value is
-    # cached on the expression. Whether a product is zero is decided from its
-    # factors.
+    # Those which are looked up for a sum, product or power before the
+    # handlers and rules of Add, Mul and Pow. The value is cached on the
+    # expression. Whether a product is zero is decided from its factors.
     compound_old_assumptions = (
         'zero', 'nonnegative', 'nonpositive', 'irrational', 'transcendental',
         'odd', 'composite')
@@ -345,7 +359,8 @@ class NumberProver(Prover):
         elif issubclass(cls, ATOMIC_NUMBERS):
             t, f = _number_facts(expr)
         elif cls is Pow and isinstance(expr.args[0], Exp1):
-            return Facts(expr, expr.args[1:], self.steps_for(exp), true, false)
+            return Facts(expr, expr.args[1:], self.steps_for(Pow, exp), true,
+                         false)
         else:
             return Facts(expr, expr.args,
                          self.steps_for(cls, None, len(expr.args)), true, false)
@@ -364,12 +379,19 @@ class NumberProver(Prover):
                 steps[bit].extend(rules)
 
     @classmethod
+    def add_compound_old_assumptions(cls, compound, steps):
+        """
+        For a sum, product or power, some predicates are looked up before
+        the handlers and rules of ``Add``, ``Mul`` and ``Pow``, after those of
+        a subclass.
+        """
+        for name in cls.compound_old_assumptions:
+            if name != 'zero' or compound is not Mul:
+                steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
+
+    @classmethod
     def add_old_assumptions(cls, expr_class, steps, specific):
         if issubclass(expr_class, (Add, Mul, Pow)):
-            for name in cls.compound_old_assumptions:
-                if name != 'zero' or not issubclass(expr_class, Mul):
-                    steps[cls.names[name]].insert(
-                        0, (OLD_ASSUMPTION, 'is_' + name))
             if issubclass(expr_class, Add):
                 steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
         elif expr_class not in PLAIN_SYMBOLS:

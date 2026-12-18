@@ -9,14 +9,14 @@ from pathlib import Path
 from sympy.assumptions import (matrix_rules, matrix_rules_generated,
     number_rules, number_rules_generated)
 from sympy.assumptions.ask import Q, _ask_recursive
-from sympy.assumptions.assume import Predicate
+from sympy.assumptions.assume import Predicate, steps_cache
 from sympy.assumptions.facts import get_known_facts_keys
 from sympy.assumptions.rule_compiler import (Rule, matrix_rules_source,
     number_rules_source)
 from sympy.assumptions.number_rules_generated import ZERO
 from sympy.assumptions.rule_engine import Query
 from sympy.assumptions.relation.binrel import BinaryRelation
-from sympy.core import Add, Eq, Expr, I, Mul, Symbol, Wild, symbols
+from sympy.core import Add, E, Eq, Expr, I, Mul, Pow, Symbol, Wild, symbols
 from sympy.core.cache import clear_cache
 from sympy.functions.elementary.exponential import exp
 from sympy.matrices.expressions import MatrixSymbol, Trace
@@ -111,6 +111,52 @@ def test_handlers_of_users():
     assert _ask_recursive(Q.integer(MySymbol('n', positive=True))) is True
     assert _ask_recursive(
         Q.integer(1/x), Q.integer(x) & MyRelation()(x, 2)) is None
+
+
+def test_handlers_of_a_more_specific_class_come_first():
+    class Abstract(ABC):
+        pass
+
+    class Concrete(Expr):
+        pass
+
+    Abstract.register(Concrete)
+    Q.positive.register(Abstract)(lambda expr, assumptions: False)
+    Q.positive.register(Concrete)(lambda expr, assumptions: True)
+    assert _ask_recursive(Q.positive(Concrete())) is True
+
+    class MyAdd(Add):
+        pass
+
+    class MyMul(Mul):
+        pass
+
+    class MyPow(Pow):
+        pass
+
+    t = Symbol('t', positive=True)
+    Q.zero.register(MyAdd)(lambda expr, assumptions: True)
+    Q.nonnegative.register(MyMul)(lambda expr, assumptions: False)
+    Q.nonnegative.register(MyPow)(lambda expr, assumptions: False)
+    assert _ask_recursive(Q.zero(MyAdd(t, 2))) is True
+    assert _ask_recursive(Q.nonnegative(MyMul(t, 2))) is False
+    assert _ask_recursive(Q.nonnegative(MyPow(t, 2))) is False
+
+
+def test_held_power_of_e_uses_the_handlers_of_pow():
+    e = Pow(E, Symbol('t'), evaluate=False)
+    handler = Q.algebraic.handler
+    Q.algebraic.register(Pow)(lambda expr, assumptions: True)
+    Q.algebraic.register(exp)(lambda expr, assumptions: False)
+    try:
+        assert _ask_recursive(Q.algebraic(e)) is True
+    finally:
+        for types in ((Pow,), (exp,)):
+            del handler.funcs[types]
+        handler._cache.clear()
+        handler.reorder()
+        steps_cache.clear()
+    assert _ask_recursive(Q.algebraic(e)) is None
 
 
 def test_steps_do_not_keep_classes_alive():
