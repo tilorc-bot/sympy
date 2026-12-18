@@ -130,7 +130,8 @@ rules += [
     Rule(Q.real(Power), Q.real(x), ~Q.zero(x), Q.integer(y)),
     Rule(Q.real(Power), Q.real(x), Q.integer(y), ~Q.negative(y)),
     Rule(Q.real(Power), Q.nonnegative(x), Q.positive(y), also=(Q.imaginary,)),
-    Rule(~Q.real(Power), Q.zero(x), Q.negative(y)),
+    Rule(~Q.real(Power), Q.zero(x), Q.extended_negative(y),
+         also=(Q.positive, Q.negative, Q.integer, Q.rational, Q.even)),
     Rule(Q.real(Power), Q.imaginary(x), Q.even(y), also=(Q.imaginary,)),
     Rule(Q.imaginary(Power), Q.imaginary(x), Q.odd(y), also=(Q.real,)),
     Rule(~Q.imaginary(Power), Q.real(x), Q.real(y), ~Q.rational(y)),
@@ -175,13 +176,14 @@ rules += [
     Rule(Q.finite(Power), Q.finite(x), ~Q.zero(x), Q.finite(y)),
     Rule(~Q.zero(Power), Q.finite(x), ~Q.zero(x), Q.finite(y)),
     Rule(Q.finite(Power), Q.finite(x), Q.finite(y), ~Q.negative(y)),
-    Rule(~Q.finite(Power), Q.zero(x), Q.negative(y)),
+    Rule(~Q.finite(Power), Q.zero(x), Q.extended_negative(y)),
     Rule(~Q.finite(Power), ~Q.finite(x), Q.extended_positive(y),
          also=(Q.positive, Q.negative, Q.zero, Q.real, Q.imaginary, Q.complex,
                Q.integer, Q.rational, Q.algebraic, Q.even)),
     Rule(~Q.finite(Power), ~Q.commutative(x), ~Q.zero(y)),
     Rule(Q.zero(Power), Q.infinite(x), Q.extended_negative(y),
-         also=(Q.finite,)),
+         also=(Q.finite, Q.nonzero, Q.positive, Q.negative, Q.real,
+               Q.integer, Q.even)),
 ]
 
 ### The exponential function and logarithm

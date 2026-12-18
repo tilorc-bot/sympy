@@ -14,7 +14,7 @@ from sympy.core.add import Add
 from sympy.core.expr import Expr
 from sympy.core.function import Function
 from sympy.core.mul import Mul
-from sympy.core.numbers import (E, I, Integer, Rational, oo, zoo, pi)
+from sympy.core.numbers import (E, Float, I, Integer, Rational, oo, zoo, pi)
 from sympy.core.singleton import S
 from sympy.core.power import Pow
 from sympy.core.relational import Eq
@@ -2014,7 +2014,7 @@ def test_positive():
     assert _ask_recursive(Q.positive(x**2), Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y), Q.even(y) & Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y),Q.zero(x)) is None
-    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is None
+    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is False
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.even(y)) is None
 
     # logarithm
@@ -2899,3 +2899,19 @@ def test_arguments_known_by_their_legacy_assumptions():
     for a in (sinh(e), cosh(e), Heaviside(x, oo)):
         assert _ask_recursive(Q.finite(exp(a))) is None
         assert _ask_recursive(Q.finite(Abs(a))) is None
+
+
+def test_zero_to_an_infinite_negative_power():
+    for base in (S.Zero, Float(0)):
+        p = Pow(base, -oo, evaluate=False)
+        for pred in (Q.finite, Q.nonzero, Q.negative, Q.positive, Q.real,
+                     Q.integer, Q.even):
+            assert _ask_recursive(pred(p)) is False
+            assert ask(pred(p)) is False
+    p = Pow(zoo, -oo, evaluate=False)
+    for pred in (Q.zero, Q.real, Q.integer, Q.even):
+        assert _ask_recursive(pred(p)) is True
+        assert ask(pred(p)) is True
+    for pred in (Q.nonzero, Q.negative, Q.positive):
+        assert _ask_recursive(pred(p)) is False
+        assert ask(pred(p)) is False
