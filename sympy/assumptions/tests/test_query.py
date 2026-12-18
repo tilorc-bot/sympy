@@ -35,6 +35,7 @@ from sympy.matrices import Matrix, SparseMatrix
 from sympy.matrices.expressions import Determinant, MatrixSymbol, Trace
 from sympy.polys.rootoftools import CRootOf
 from sympy.testing.pytest import XFAIL, slow, raises,  _both_exp_pow
+from sympy.vector import CoordSys3D
 import math
 
 
@@ -2988,3 +2989,12 @@ def test_numbers_which_cannot_be_evaluated():
     assert ask(Q.composite(subfactorial(-1))) is None
     assert ask(Q.rational(1/Sum((-1)**k, (k, 1, oo)))) is None
     assert _ask_recursive(Q.composite(Add(2, -1, evaluate=False))) is False
+
+
+def test_functions_of_a_vector():
+    N = CoordSys3D('N')
+    assert ask(Q.rational(log(N.i))) is None
+    assert ask(Q.algebraic(acos(N.i))) is None
+    assert ask(Q.nonnegative(acos(N.i))) is None
+    assert _ask_recursive(Q.positive(log(N.i))) is None
+    assert _ask_recursive(Q.rational(log(x)), Q.zero(x - 1)) is True

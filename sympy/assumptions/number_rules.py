@@ -241,8 +241,9 @@ rules += [
 
     Rule(Q.real(log(x)), Q.positive(x)),
     Rule(~Q.real(log(x)), ~Q.positive(x)),
-    Rule(Q.positive(log(x)), Q.positive(x - 1)),
-    Rule(~Q.positive(log(x)), Q.negative(x - 1)),
+    # x - 1 is only built for a number: it raises for a vector.
+    Rule(Q.positive(log(x)), Q.commutative(x), Q.positive(x - 1)),
+    Rule(~Q.positive(log(x)), Q.commutative(x), Q.negative(x - 1)),
     Rule(~Q.positive(log(x)), ~Q.real(x)),
     Rule(~Q.imaginary(log(x)), Q.positive(x)),
     Rule(Q.complex(log(x)), Q.finite(x), ~Q.zero(x), also=(Q.finite,)),
@@ -271,15 +272,17 @@ for p in (Q.rational, Q.algebraic):
         rules += [Rule(~p(f(x)), p(x))]
     for f in (acos, log):
         rules += [
-            Rule(p(f(x)), Q.zero(x - 1)),
+            Rule(p(f(x)), Q.commutative(x), Q.zero(x - 1)),
             Rule(~p(f(x)), p(x), ~Q.zero(x - 1)),
         ]
 rules += Iff(Q.positive(atan(x)), Q.extended_positive(x))
 rules += [
     Rule(Q.positive(asin(x)), Q.positive(x), Q.nonpositive(x - 1)),
     Rule(~Q.positive(asin(x)), Q.negative(x), Q.nonnegative(x + 1)),
-    Rule(Q.positive(acos(x)), Q.negative(x - 1), Q.nonnegative(x + 1)),
-    Rule(Q.nonnegative(acos(x)), Q.nonpositive(x - 1), Q.nonnegative(x + 1)),
+    Rule(Q.positive(acos(x)), Q.commutative(x), Q.negative(x - 1),
+         Q.nonnegative(x + 1)),
+    Rule(Q.nonnegative(acos(x)), Q.commutative(x), Q.nonpositive(x - 1),
+         Q.nonnegative(x + 1)),
     Rule(Q.real(acot(x)), Q.real(x)),
     Rule(Q.positive(acot(x)), Q.nonnegative(x)),
     Rule(Q.negative(acot(x)), Q.negative(x), also=(Q.positive,)),
