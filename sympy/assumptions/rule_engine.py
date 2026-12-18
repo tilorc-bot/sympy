@@ -318,8 +318,7 @@ class NumberProver(Prover):
     old_assumptions = (
         'positive', 'negative', 'zero', 'nonzero', 'nonnegative',
         'nonpositive', 'real', 'imaginary', 'complex', 'integer', 'rational',
-        'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite',
-        'finite')
+        'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite')
 
     # Those which are looked up first for a sum, product or power. The value is
     # cached on the expression. Whether a product is zero is decided from its

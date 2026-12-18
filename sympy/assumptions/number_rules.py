@@ -191,7 +191,11 @@ rules += [
     Rule(Q.positive(exp(x)), Q.even(x/(I*pi))),
     Rule(~Q.positive(exp(x)), Q.imaginary(x), ~Q.even(x/(I*pi))),
     Rule(~Q.negative(exp(x)), Q.real(x)),
+    # Q.finite is not looked up as is_finite, but Q.complex is looked up as
+    # is_complex. Some rules which need a finite argument therefore also have
+    # a version for a complex one.
     Rule(~Q.zero(exp(x)), Q.finite(x)),
+    Rule(~Q.zero(exp(x)), Q.complex(x)),
     Rule(Q.extended_positive(exp(x)), Q.extended_real(x), ~Q.negative_infinite(x),
          also=(Q.zero, Q.extended_nonzero)),
     Rule(Q.extended_nonnegative(exp(x)), Q.extended_real(x),
@@ -207,6 +211,7 @@ rules += [
     Rule(~Q.imaginary(exp(x)), Q.imaginary(x), ~Q.integer(2*x/(I*pi))),
     Rule(Q.hermitian(exp(x)), Q.hermitian(x)),
     Rule(Q.complex(exp(x)), Q.finite(x), also=(Q.finite,)),
+    Rule(Q.complex(exp(x)), Q.complex(x)),
     Rule(Q.zero(exp(x)), Q.negative_infinite(x), also=(Q.finite,)),
     Rule(Q.positive_infinite(exp(x)), Q.positive_infinite(x),
          also=(Q.finite,)),
@@ -235,6 +240,7 @@ for f in (sin, cos):
         Rule(Q.real(f(x)), Q.real(x)),
         Rule(Q.hermitian(f(x)), Q.hermitian(x)),
         Rule(Q.complex(f(x)), Q.finite(x), also=(Q.finite,)),
+        Rule(Q.complex(f(x)), Q.complex(x), also=(Q.finite,)),
     ]
 for p in (Q.rational, Q.algebraic):
     for f in (sin, cos, tan, asin, atan):
@@ -271,6 +277,8 @@ rules += [
          also=(Q.extended_nonzero,)),
     Rule(Q.nonnegative(Abs(x)), Q.finite(x),
          also=(Q.real, Q.imaginary, Q.complex, Q.finite)),
+    Rule(Q.nonnegative(Abs(x)), Q.complex(x),
+         also=(Q.real, Q.imaginary, Q.complex)),
     Rule(~Q.negative(Abs(x))),
     Rule(Q.integer(Abs(x)), Q.integer(x)),
     Rule(Q.even(Abs(x)), Q.even(x)),
@@ -292,6 +300,7 @@ rules += [
 for f in (re, im):
     rules += [
         Rule(Q.real(f(x)), Q.finite(x), also=(Q.complex,)),
+        Rule(Q.real(f(x)), Q.complex(x), also=(Q.complex,)),
         Rule(~Q.imaginary(f(x))),
     ]
 rules += [

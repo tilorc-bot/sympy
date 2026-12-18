@@ -23,10 +23,12 @@ from sympy.functions.combinatorial.factorials import factorial
 from sympy.functions.elementary.complexes import (Abs, conjugate, im, re,
     sign)
 from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.hyperbolic import cosh, coth, sinh
 from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (
     acos, acot, asin, atan, cos, cot, sin, tan)
+from sympy.functions.special.delta_functions import Heaviside
 from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import Equivalent, Implies, Xor, And, to_cnf
 from sympy.matrices import Matrix, SparseMatrix
@@ -2883,6 +2885,17 @@ def test_arguments_known_by_their_legacy_assumptions():
     s = Symbol('s', real=True)
     f = Function('f', real=True)
     for a in (floor(s), f(s)):
-        assert _ask_recursive(Q.finite(a)) is True
         assert _ask_recursive(Q.complex(exp(a))) is True
+        assert _ask_recursive(Q.zero(exp(a))) is False
         assert _ask_recursive(Q.finite(sin(a))) is True
+        assert _ask_recursive(Q.nonnegative(Abs(a))) is True
+        assert _ask_recursive(Q.real(re(a))) is True
+    # The legacy assumptions call these real, although they can be infinite.
+    e = Symbol('e', extended_real=True)
+    for a in (sinh(e), cosh(e), Heaviside(x, oo), factorial(oo, evaluate=False),
+              cot(0, evaluate=False), coth(0, evaluate=False)):
+        assert _ask_recursive(Q.finite(a)) is None
+        assert _ask_recursive(Q.infinite(a)) is None
+    for a in (sinh(e), cosh(e), Heaviside(x, oo)):
+        assert _ask_recursive(Q.finite(exp(a))) is None
+        assert _ask_recursive(Q.finite(Abs(a))) is None
