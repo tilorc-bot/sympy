@@ -340,10 +340,8 @@ class NumberProver(Prover):
     def new_facts(self, expr):
         true, false = self.assumed.get(expr, (0, 0))
         cls = type(expr)
-        if cls in PLAIN_SYMBOLS:
+        if issubclass(cls, Symbol):
             t, f = _symbol_facts(expr)
-        elif issubclass(cls, Symbol):
-            t, f = _subclass_facts(expr)
         elif issubclass(cls, ATOMIC_NUMBERS):
             t, f = _number_facts(expr)
         elif cls is Pow and isinstance(expr.args[0], Exp1):
@@ -376,8 +374,13 @@ class NumberProver(Prover):
                 steps[FINITE].insert(0, (OLD_ASSUMPTION, 'is_finite'))
                 steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
         elif expr_class not in PLAIN_SYMBOLS:
-            for name in cls.old_assumptions:
-                if not specific & cls.names[name]:
+            # A subclass of Symbol can say more of itself than its
+            # assumptions, in is_<name>.
+            names = (cls.names if issubclass(expr_class, Symbol)
+                     else cls.old_assumptions)
+            for name in names:
+                if (not specific & cls.names[name]
+                        and hasattr(expr_class, 'is_' + name)):
                     steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
 
     def _equals(self, expr, number):
@@ -628,21 +631,6 @@ def _symbol_facts(symbol):
     for name, value in list(symbol._assumptions.items()):
         bit = NumberProver.names.get(name)
         if bit is not None and value is not None:
-            t, f = NumberProver.implied(bit, value)
-            true |= t
-            false |= f
-    return true, false
-
-
-def _subclass_facts(symbol):
-    """
-    What a subclass of ``Symbol`` says of itself, which can be more than its
-    assumptions, as ``is_<name>``.
-    """
-    true = false = 0
-    for name, bit in NumberProver.names.items():
-        value = getattr(symbol, 'is_' + name, None)
-        if value is not None:
             t, f = NumberProver.implied(bit, value)
             true |= t
             false |= f

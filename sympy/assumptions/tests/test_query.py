@@ -2854,6 +2854,17 @@ def test_subclasses_of_symbol():
         assert _ask_recursive(pred(r)) is True
     assert _ask_recursive(Q.infinite(r)) is False
 
+    class Unknown(Symbol):
+        @property
+        def is_prime(self):
+            raise NotImplementedError
+
+    u = Unknown('u')
+    assert _ask_recursive(Q.commutative(u)) is True
+    assert ask(Q.commutative(u)) is True
+    for pred in (Q.real, Q.finite, Q.positive, Q.integer, Q.even):
+        assert _ask_recursive(pred(u)) is None
+
 
 def test_numbers_with_an_infinity_are_not_evaluated():
     assert _ask_recursive(Q.positive(factorial(oo, evaluate=False))) is None
