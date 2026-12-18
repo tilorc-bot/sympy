@@ -170,7 +170,7 @@ class AppliedPredicate(Boolean):
         return set()
 
 
-# What ``sympy.assumptions.rules.search`` has collected for each class of
+# What ``sympy.assumptions.rules.dispatch`` has collected for each class of
 # expressions, for numbers and for matrices. It is emptied when a handler is
 # registered.
 steps_cache: WeakKeyDictionary[type, dict] = WeakKeyDictionary()
