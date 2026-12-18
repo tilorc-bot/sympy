@@ -2920,3 +2920,14 @@ def test_zero_to_an_infinite_negative_power():
     for pred in (Q.nonzero, Q.negative, Q.positive):
         assert _ask_recursive(pred(p)) is False
         assert ask(pred(p)) is False
+
+
+def test_zero_to_an_infinite_power():
+    for base in (S.Zero, Float(0)):
+        p = Pow(base, oo, evaluate=False)
+        for pred in (Q.zero, Q.real, Q.integer, Q.even):
+            assert _ask_recursive(pred(p)) is True
+        for pred in (Q.nonzero, Q.positive, Q.negative):
+            assert _ask_recursive(pred(p)) is False
+    for pred in (Q.zero, Q.real, Q.integer):
+        assert _ask_recursive(pred(exp(-oo, evaluate=False))) is True
