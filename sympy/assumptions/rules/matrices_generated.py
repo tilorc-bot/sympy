@@ -1,9 +1,9 @@
 """
 Do NOT manually edit this file.
-Instead, edit ./sympy/assumptions/matrix_rules.py and run ./bin/ask_update.py.
+Instead, edit ./sympy/assumptions/rules/matrices.py and run ./bin/ask_update.py.
 """
 from sympy.assumptions.ask import Q
-from sympy.assumptions.number_rules_generated import (
+from sympy.assumptions.rules.numbers_generated import (
     HERMITIAN, REAL, EXTENDED_REAL, IMAGINARY, COMPLEX, ALGEBRAIC, TRANSCENDENTAL,
     INTEGER, RATIONAL, IRRATIONAL, FINITE, INFINITE, POSITIVE_INFINITE, NEGATIVE_INFINITE,
     POSITIVE, NEGATIVE, ZERO, EXTENDED_POSITIVE, EXTENDED_NEGATIVE, NONZERO, NONPOSITIVE,

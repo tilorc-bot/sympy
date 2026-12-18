@@ -1,12 +1,12 @@
 """
 Rules from which ``ask`` proves a predicate of a number, such as
 ``Q.positive``, from predicates of the arguments of the expression. The rules
-for matrices are in ``sympy.assumptions.matrix_rules``.
+for matrices are in ``sympy.assumptions.rules.matrices``.
 
-They are written in the language of ``sympy.assumptions.rule_compiler`` and are
-only data. After a change, run ``bin/ask_update.py``, which compiles them into
-``sympy.assumptions.number_rules_generated``. ``sympy.assumptions.rule_engine``
-answers queries from the compiled rules.
+They are written in the language of ``sympy.assumptions.rules.compiler`` and
+are only data. After a change, run ``bin/ask_update.py``, which compiles them
+into ``sympy.assumptions.rules.numbers_generated``. The engine in
+``sympy.assumptions.rules`` answers queries from the compiled rules.
 
 Each rule must hold for all arguments for which the expression is defined,
 including infinities and noncommutative objects, which a test checks by putting
@@ -18,7 +18,7 @@ rule, except for the few at the end.
 from __future__ import annotations
 
 from sympy.assumptions.ask import Q
-from sympy.assumptions.rule_compiler import (All, Even, Iff, Odd, One, Rule,
+from sympy.assumptions.rules.compiler import (All, Even, Iff, Odd, One, Rule,
     Some, WildSeq)
 from sympy.core import Add, I, Mul, Pow, Wild, pi
 from sympy.functions import (Abs, acos, acot, asin, atan, cos, cot, exp,

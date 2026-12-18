@@ -5,8 +5,8 @@ To decide a predicate of an expression, the rules for the class of the
 expression are tried. Their premises are predicates of its arguments, or of the
 expression itself, which are decided in the same way.
 
-The rules are the tables of ``number_rules_generated`` and
-``matrix_rules_generated``. There is no matching or substitution: a premise is
+The rules are the tables of ``numbers_generated`` and
+``matrices_generated``. There is no matching or substitution: a premise is
 the index of an argument and the predicates which it must have, as the bits of
 integers.
 
@@ -21,7 +21,7 @@ predicate which is being decided, or could not be, is marked in
 ``Facts.tried``. This also ends the search when a question leads back to
 itself.
 
-``sympy.assumptions.rule_compiler`` explains how rules are written. Handlers
+``sympy.assumptions.rules.compiler`` explains how rules are written. Handlers
 registered to a predicate (``sympy.assumptions.handlers``) are used together
 with the rules of the same class. As with multiple dispatch, only the handler
 and the rules of the most specific class which has either are used, or those
@@ -33,14 +33,14 @@ from __future__ import annotations
 from contextvars import ContextVar
 from operator import ge, gt, le, lt
 
-from sympy.assumptions import matrix_rules_generated as matrix_tables
-from sympy.assumptions import number_rules_generated as number_tables
 from sympy.assumptions.ask import Q
 from sympy.assumptions.assume import AppliedPredicate, Predicate, steps_cache
 from sympy.assumptions.cnf import CNF
-from sympy.assumptions.number_rules_generated import (ACROSS, COMMUTATIVE,
-    CONSTANTS, COUNT, TERMS, WHEN, ZERO)
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
+from sympy.assumptions.rules import matrices_generated as matrix_tables
+from sympy.assumptions.rules import numbers_generated as number_tables
+from sympy.assumptions.rules.numbers_generated import (ACROSS, COMMUTATIVE,
+    CONSTANTS, COUNT, TERMS, WHEN, ZERO)
 from sympy.core.add import Add
 from sympy.core.cache import cacheit
 from sympy.core.expr import Expr

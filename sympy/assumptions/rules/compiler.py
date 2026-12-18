@@ -1,8 +1,7 @@
 """
-The language in which ``sympy.assumptions.number_rules`` and
-``sympy.assumptions.matrix_rules`` are written, and the compiler which turns
-them into the tables of ``number_rules_generated`` and
-``matrix_rules_generated``.
+The language in which ``sympy.assumptions.rules.numbers`` and
+``sympy.assumptions.rules.matrices`` are written, and the compiler which turns
+them into the tables of ``numbers_generated`` and ``matrices_generated``.
 
 Predicates of numbers and of matrices are separate: each kind has its own facts,
 its own bits and its own file. Rules about numbers do not mention matrices.
@@ -420,7 +419,7 @@ def goal_masks(facts, true, false):
 
 HEADER = '''"""
 Do NOT manually edit this file.
-Instead, edit ./sympy/assumptions/{source}.py and run ./bin/ask_update.py.
+Instead, edit ./sympy/assumptions/rules/{source}.py and run ./bin/ask_update.py.
 """
 from sympy.assumptions.ask import Q
 '''
@@ -551,7 +550,7 @@ def _clean(text):
 
 
 def number_rules_source(rules):
-    """The source of ``number_rules_generated.py``."""
+    """The source of ``numbers_generated.py``."""
     numbers, _ = number_and_matrix_facts()
     compiler = Compiler(rules, numbers)
     writer = Writer()
@@ -560,13 +559,13 @@ def number_rules_source(rules):
     terms = writer.block('TERMS', [writer.template(t) for t in compiler.terms])
     constants = writer.block('CONSTANTS', [writer.template(c) for c in compiler.constants])
     return _clean('\n'.join([
-        HEADER.format(source='number_rules')
+        HEADER.format(source='numbers')
         + 'from sympy.core.sympify import sympify\n' + writer.imports(),
         facts, terms, constants, writer.definitions(), tables]))
 
 
 def matrix_rules_source(rules, scalar_rules):
-    """The source of ``matrix_rules_generated.py``."""
+    """The source of ``matrices_generated.py``."""
     numbers, matrices = number_and_matrix_facts()
     compiler = Compiler(rules, matrices, other=numbers)
     scalar_compiler = Compiler(scalar_rules, numbers, other=matrices)
@@ -581,7 +580,7 @@ def matrix_rules_source(rules, scalar_rules):
     names = '\n'.join(wrap(', '.join(used), width=90, initial_indent='    ',
                            subsequent_indent='    '))
     return _clean('\n'.join([
-        HEADER.format(source='matrix_rules')
-        + f'from sympy.assumptions.number_rules_generated import (\n{names})\n'
+        HEADER.format(source='matrices')
+        + f'from sympy.assumptions.rules.numbers_generated import (\n{names})\n'
         + writer.imports(),
         facts, definitions, *tables]))

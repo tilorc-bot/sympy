@@ -2,7 +2,7 @@
 This module contains query handlers responsible for calculus queries:
 infinitesimal, finite, etc.
 
-Most of what is known about these is in ``sympy.assumptions.number_rules``.
+Most of what is known about these is in ``sympy.assumptions.rules.numbers``.
 """
 from __future__ import annotations
 

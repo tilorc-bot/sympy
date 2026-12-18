@@ -6,15 +6,15 @@ import weakref
 from abc import ABC
 from pathlib import Path
 
-from sympy.assumptions import (matrix_rules, matrix_rules_generated,
-    number_rules, number_rules_generated)
+from sympy.assumptions.rules import (matrices, matrices_generated, numbers,
+    numbers_generated)
 from sympy.assumptions.ask import Q, _ask_recursive
 from sympy.assumptions.assume import Predicate, steps_cache
 from sympy.assumptions.facts import get_known_facts_keys
-from sympy.assumptions.rule_compiler import (Rule, matrix_rules_source,
+from sympy.assumptions.rules.compiler import (Rule, matrix_rules_source,
     number_rules_source)
-from sympy.assumptions.number_rules_generated import ZERO
-from sympy.assumptions.rule_engine import Query
+from sympy.assumptions.rules.numbers_generated import ZERO
+from sympy.assumptions.rules.search import Query
 from sympy.assumptions.relation.binrel import BinaryRelation
 from sympy.core import Add, E, Eq, Expr, I, Mul, Pow, Symbol, Wild, symbols
 from sympy.core.cache import clear_cache
@@ -30,19 +30,20 @@ def source(module):
 
 def test_generated_files_are_up_to_date():
     message = 'run bin/ask_update.py'
-    assert source(number_rules_generated) == number_rules_source(
-        number_rules.rules), message
-    assert source(matrix_rules_generated) == matrix_rules_source(
-        matrix_rules.rules, matrix_rules.scalar_rules), message
+    assert source(numbers_generated) == number_rules_source(
+        numbers.rules), message
+    assert source(matrices_generated) == matrix_rules_source(
+        matrices.rules, matrices.scalar_rules), message
 
 
 def test_numbers_and_matrices_are_separate():
-    numbers = set(number_rules_generated.PREDICATES)
-    matrices = set(matrix_rules_generated.PREDICATES)
-    assert not numbers & matrices
-    assert numbers | matrices == set(get_known_facts_keys()) - {Q.is_true}
+    number_predicates = set(numbers_generated.PREDICATES)
+    matrix_predicates = set(matrices_generated.PREDICATES)
+    assert not number_predicates & matrix_predicates
+    assert number_predicates | matrix_predicates == set(
+        get_known_facts_keys()) - {Q.is_true}
 
-    for module in (number_rules, number_rules_generated):
+    for module in (numbers, numbers_generated):
         imported = [node.module for node in ast.walk(ast.parse(source(module)))
                     if isinstance(node, ast.ImportFrom)]
         assert not [name for name in imported if 'matri' in name]

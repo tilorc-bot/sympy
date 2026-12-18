@@ -170,8 +170,9 @@ class AppliedPredicate(Boolean):
         return set()
 
 
-# What ``rule_engine`` has collected for each class of expressions, for numbers
-# and for matrices. It is emptied when a handler is registered.
+# What ``sympy.assumptions.rules.search`` has collected for each class of
+# expressions, for numbers and for matrices. It is emptied when a handler is
+# registered.
 steps_cache: WeakKeyDictionary[type, dict] = WeakKeyDictionary()
 
 
@@ -242,7 +243,7 @@ class Predicate(Boolean, metaclass=PredicateMeta):
     function ``ask``.
 
     Evaluation of predicate is done by the rules in
-    ``sympy.assumptions.number_rules`` and ``matrix_rules`` and by multiple dispatching. You can
+    ``sympy.assumptions.rules`` and by multiple dispatching. You can
     register new handler to the predicate to support new types.
 
     Every predicate in SymPy can be accessed via the property of ``Q``.
@@ -351,7 +352,7 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         """
         Evaluate ``self(*args)`` under the given assumptions.
 
-        This uses only the rules of ``number_rules`` and ``matrix_rules`` and the
+        This uses only the rules in ``sympy.assumptions.rules`` and the
         registered handlers, not logical inference.
         """
         if type(self).eval is not Predicate.eval:
@@ -360,7 +361,7 @@ class Predicate(Boolean, metaclass=PredicateMeta):
                 return self.handler(*args, assumptions=assumptions)
             except NotImplementedError:
                 return None
-        from sympy.assumptions.rule_engine import decide
+        from sympy.assumptions.rules.search import decide
         return decide(self, args, assumptions)
 
     def _eval_refine(self, assumptions):

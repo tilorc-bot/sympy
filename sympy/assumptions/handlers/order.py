@@ -1,7 +1,7 @@
 """
 Handlers related to order relations: positive, negative, etc.
 
-Most of what is known about these is in ``sympy.assumptions.number_rules``.
+Most of what is known about these is in ``sympy.assumptions.rules.numbers``.
 """
 from __future__ import annotations
 

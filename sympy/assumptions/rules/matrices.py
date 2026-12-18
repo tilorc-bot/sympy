@@ -2,8 +2,8 @@
 Rules from which ``ask`` proves a predicate of a matrix, such as
 ``Q.invertible``, and those for numbers which are computed from a matrix.
 
-See ``sympy.assumptions.number_rules`` for how rules are written. These are
-compiled into ``sympy.assumptions.matrix_rules_generated``.
+See ``sympy.assumptions.rules.numbers`` for how rules are written. These are
+compiled into ``sympy.assumptions.rules.matrices_generated``.
 
 A matrix can have any shape, including 0 by 0. ``Q.diagonal`` and
 ``Q.symmetric`` imply that it is square; ``Q.upper_triangular`` and
@@ -15,7 +15,7 @@ The product of a number and matrices, such as ``2*A*B``, is written
 from __future__ import annotations
 
 from sympy.assumptions.ask import Q
-from sympy.assumptions.rule_compiler import (All, Iff, One, Rule, Some,
+from sympy.assumptions.rules.compiler import (All, Iff, One, Rule, Some,
     WildMatrix, WildSeq)
 from sympy.core import Mul, Wild
 from sympy.matrices import Determinant, Trace

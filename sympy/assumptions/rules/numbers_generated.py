@@ -1,6 +1,6 @@
 """
 Do NOT manually edit this file.
-Instead, edit ./sympy/assumptions/number_rules.py and run ./bin/ask_update.py.
+Instead, edit ./sympy/assumptions/rules/numbers.py and run ./bin/ask_update.py.
 """
 from sympy.assumptions.ask import Q
 from sympy.core.sympify import sympify

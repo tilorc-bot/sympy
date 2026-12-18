@@ -10,10 +10,10 @@ from __future__ import annotations
 from itertools import product
 
 from sympy.assumptions.ask import Q
-from sympy.assumptions.matrix_rules import (Scaled, rules as matrix_rules,
+from sympy.assumptions.rules.matrices import (Scaled, rules as matrix_rules,
     scalar_rules)
-from sympy.assumptions.number_rules import rules as number_rules
-from sympy.assumptions.rule_compiler import (All, Count, Odd, Rule, Some,
+from sympy.assumptions.rules.numbers import rules as number_rules
+from sympy.assumptions.rules.compiler import (All, Count, Odd, Rule, Some,
     WildMatrix, WildSeq, number_and_matrix_facts)
 from sympy.calculus.accumulationbounds import AccumBounds
 from sympy.core import Add, I, Mul, Rational, S, Symbol, Wild, pi
