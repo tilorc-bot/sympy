@@ -9,6 +9,8 @@ from __future__ import annotations
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
 from sympy.core import Add, Pow
+from sympy.core.cache import cacheit
+from sympy.core.symbol import Dummy, Symbol
 
 from ..predicates.calculus import (FinitePredicate, InfinitePredicate,
     PositiveInfinitePredicate, NegativeInfinitePredicate)
@@ -22,11 +24,14 @@ __all__ = [
 @FinitePredicate.register(Add)
 def _(expr, assumptions):
     """
+    * Bounded numbers and symbols -> Bounded
     * Unbounded terms with the same known sign -> Unbounded
 
     The other terms may be bounded, or of unknown boundedness and of the same
     sign. With different signs the sum can be undefined, as in oo - oo.
     """
+    if _finite_terms(expr):
+        return True
     signs = set()
     unbounded = False
     for arg in expr.args:
@@ -40,6 +45,19 @@ def _(expr, assumptions):
             unbounded = True
     if unbounded:
         return False
+
+@cacheit
+def _finite_terms(expr):
+    """
+    Whether all terms are numbers or symbols which are finite by their own
+    assumptions. This does not depend on the query.
+    """
+    return all(arg._assumptions.get('finite') if type(arg) in _PLAIN_SYMBOLS
+               else arg.is_Number and arg.is_finite for arg in expr.args)
+
+
+_PLAIN_SYMBOLS = (Symbol, Dummy)
+
 
 @FinitePredicate.register(Pow)
 def _(expr, assumptions):

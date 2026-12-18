@@ -37,7 +37,7 @@ from sympy.assumptions.assume import AppliedPredicate, Predicate, steps_cache
 from sympy.assumptions.cnf import CNF
 from sympy.assumptions.matrix_rules_generated import SQUARE
 from sympy.assumptions.number_rules_generated import (ACROSS, COMMUTATIVE,
-    CONSTANTS, COUNT, FINITE, PRIME, TERMS, WHEN, ZERO)
+    CONSTANTS, COUNT, PRIME, TERMS, WHEN, ZERO)
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
 from sympy.core.add import Add
 from sympy.core.cache import cacheit
@@ -322,7 +322,7 @@ class NumberProver(Prover):
 
     # Those which are looked up first for a sum, product or power. The value is
     # cached on the expression. Whether a product is zero is decided from its
-    # factors, and whether a sum is finite is also looked up first.
+    # factors.
     compound_old_assumptions = (
         'zero', 'nonnegative', 'nonpositive', 'irrational', 'transcendental',
         'odd', 'composite')
@@ -371,7 +371,6 @@ class NumberProver(Prover):
                     steps[cls.names[name]].insert(
                         0, (OLD_ASSUMPTION, 'is_' + name))
             if issubclass(expr_class, Add):
-                steps[FINITE].insert(0, (OLD_ASSUMPTION, 'is_finite'))
                 steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
         elif expr_class not in PLAIN_SYMBOLS:
             # A subclass of Symbol can say more of itself than its
@@ -627,6 +626,24 @@ def _read_alternatives(clause, numbers):
 
 
 def _symbol_facts(symbol):
+    """
+    The facts of a symbol from its assumptions. Those of a plain symbol
+    follow from the assumptions it was created with and are kept for each set
+    of them.
+    """
+    if type(symbol) not in PLAIN_SYMBOLS:
+        return _stored_facts(symbol)
+    key = symbol._assumptions0
+    facts = _plain_symbol_facts.get(key)
+    if facts is None:
+        facts = _plain_symbol_facts[key] = _stored_facts(symbol)
+    return facts
+
+
+_plain_symbol_facts: dict[tuple, tuple[int, int]] = {}
+
+
+def _stored_facts(symbol):
     true = false = 0
     for name, value in list(symbol._assumptions.items()):
         bit = NumberProver.names.get(name)

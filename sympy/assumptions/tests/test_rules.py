@@ -134,3 +134,12 @@ def test_terms_of_a_finite_sum_are_not_looked_at_again():
         query = Query(True)
         assert query.prove(Q.zero(exp(e))) is False
         assert len(query.numbers.facts) < 5
+
+
+def test_sums_are_not_asked_for_their_legacy_finiteness():
+    e = Add(*symbols('w:3'))
+    assert _ask_recursive(Q.finite(e)) is None
+    assert 'finite' not in e._assumptions
+    e = Add(*symbols('w:3', positive=True))
+    assert _ask_recursive(Q.finite(e)) is True
+    assert 'finite' not in e._assumptions
