@@ -168,7 +168,7 @@ rules += [
     Rule(Q.rational(Power), Q.eq(x, 1), Q.rational(y)),
     Rule(Q.rational(Power), Q.zero(x), Q.positive(y)),
     Rule(~Q.rational(Power), Q.irrational(x), Q.eq(y, -1)),
-    Rule(~Q.rational(Power), Q.prime(x), Q.rational(y), ~Q.integer(y)),
+    Rule(~Q.rational(Power), Q.rational(y), ~Q.integer(y), Q.prime(x)),
     Rule(Q.algebraic(Power), Q.algebraic(x), ~Q.zero(x), Q.rational(y)),
     Rule(Q.algebraic(Power), Q.algebraic(x), Q.rational(y), ~Q.negative(y)),
     Rule(~Q.algebraic(Power), Q.complex(x), ~Q.algebraic(x), Q.integer(y),

@@ -19,7 +19,7 @@ from sympy.core.singleton import S
 from sympy.core.power import Pow
 from sympy.core.relational import Eq
 from sympy.core.symbol import Str, symbols, Symbol
-from sympy.functions.combinatorial.factorials import factorial
+from sympy.functions.combinatorial.factorials import factorial, subfactorial
 from sympy.functions.elementary.complexes import (Abs, conjugate, im, re,
     sign)
 from sympy.functions.elementary.exponential import (exp, log)
@@ -2981,3 +2981,10 @@ def test_product_with_an_infinite_factor():
         assert _ask_recursive(pred(p)) is False
         assert ask(pred(p)) is False
     assert ask(Q.negative(p)) is False
+
+
+def test_numbers_which_cannot_be_evaluated():
+    k = Symbol('k')
+    assert ask(Q.composite(subfactorial(-1))) is None
+    assert ask(Q.rational(1/Sum((-1)**k, (k, 1, oo)))) is None
+    assert _ask_recursive(Q.composite(Add(2, -1, evaluate=False))) is False

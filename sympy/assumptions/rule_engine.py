@@ -37,7 +37,7 @@ from sympy.assumptions.assume import AppliedPredicate, Predicate, steps_cache
 from sympy.assumptions.cnf import CNF
 from sympy.assumptions.matrix_rules_generated import SQUARE
 from sympy.assumptions.number_rules_generated import (ACROSS, COMMUTATIVE,
-    CONSTANTS, COUNT, PRIME, TERMS, WHEN, ZERO)
+    CONSTANTS, COUNT, INTEGER, PRIME, TERMS, WHEN, ZERO)
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
 from sympy.core.add import Add
 from sympy.core.cache import cacheit
@@ -405,7 +405,11 @@ class NumberProver(Prover):
                     steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
 
     def _equals(self, expr, number):
-        """Whether ``expr`` is equal to a rational number."""
+        """
+        Whether ``expr`` is equal to a rational number. Another number is
+        only evaluated if it is known to be an integer, since evaluating a
+        number such as a divergent sum raises.
+        """
         if isinstance(expr, Number):
             return (expr - number).is_zero
         for relation, other in self.query.compared.get(expr, ()):
@@ -421,7 +425,7 @@ class NumberProver(Prover):
         facts, other = self.facts_of(expr), self.facts_of(number)
         if facts.true & other.false or facts.false & other.true:
             return False
-        if expr.is_number:
+        if expr.is_number and facts.true & INTEGER:
             return expr.equals(number)
         return None
 
