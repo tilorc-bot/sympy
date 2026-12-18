@@ -262,7 +262,6 @@ class Compiler:
         self.bits = self.facts.bits
         self.terms = []
         self.constants = []
-        self.declared = defaultdict(int)
         heads = defaultdict(int)
         self.table = defaultdict(lambda: defaultdict(list))
         merged = {}
@@ -272,7 +271,6 @@ class Compiler:
                 if not (conclusion[0] | conclusion[1]) & self.bits[pred]:
                     raise ValueError(f'{rule} does not decide {pred}')
                 declared |= self.bits[pred]
-            self.declared[cls] |= declared
             premises, equalities, across, counted = key
             if counted is None:
                 merged[cls, key, conclusion] = [conclusion]
@@ -508,8 +506,6 @@ class Writer:
         """The tables of rules, to be written after ``definitions``."""
         by_name = sorted(compiler.table, key=lambda c: c.__name__)
         self.classes.update(by_name)
-        declared = {c.__name__: self.mask(compiler.facts, compiler.declared[c])
-                    for c in by_name}
         lines = [f'{prefix}RULES = {{']
         for cls in by_name:
             lines.append(f'    {cls.__name__}: {{')
@@ -519,7 +515,7 @@ class Writer:
                               width=100, initial_indent=' '*8,
                               subsequent_indent=' '*12)
             lines.append('    },')
-        return '\n'.join([self.block(f'{prefix}DECLARED', declared), *lines, '}', ''])
+        return '\n'.join([*lines, '}', ''])
 
     def definitions(self):
         """What the tables of rules refer to."""

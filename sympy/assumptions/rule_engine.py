@@ -23,7 +23,9 @@ itself.
 
 ``sympy.assumptions.rule_compiler`` explains how rules are written. Handlers
 registered to a predicate (``sympy.assumptions.handlers``) are used together
-with the rules of the same class.
+with the rules of the same class. As with multiple dispatch, only the handler
+and the rules of the most specific class which has either are used, followed
+by what holds for any number, or any matrix.
 """
 from __future__ import annotations
 
@@ -37,7 +39,7 @@ from sympy.assumptions.assume import AppliedPredicate, Predicate, steps_cache
 from sympy.assumptions.cnf import CNF
 from sympy.assumptions.matrix_rules_generated import SQUARE
 from sympy.assumptions.number_rules_generated import (ACROSS, COMMUTATIVE,
-    CONSTANTS, COUNT, INTEGER, PRIME, TERMS, WHEN, ZERO)
+    CONSTANTS, COUNT, INTEGER, TERMS, WHEN, ZERO)
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
 from sympy.core.add import Add
 from sympy.core.cache import cacheit
@@ -50,6 +52,7 @@ from sympy.core.singleton import S
 from sympy.core.relational import Relational
 from sympy.core.symbol import Dummy, Symbol, Wild
 from sympy.functions.elementary.exponential import exp
+from sympy.functions.elementary.trigonometric import acot
 from sympy.logic.boolalg import (And, BooleanFalse, BooleanTrue, Equivalent,
     Implies, Not, Or)
 from sympy.matrices.expressions.matexpr import MatrixExpr
@@ -92,8 +95,12 @@ class Prover:
     Subclasses have the tables of their kind as class attributes.
     """
 
-    #: Classes whose rules are not used for their subclasses.
-    not_inherited: tuple[type, ...] = ()
+    #: The class of what holds for any expression of the kind. Its
+    #: superclasses are of another kind.
+    general: type
+    #: The predicates of some classes which are decided by the rules of the
+    #: class and then as for a class without rules.
+    passed_on: dict[type, tuple[str, ...]] = {}
 
     def __init__(self, query, assumed):
         self.query = query
@@ -240,69 +247,64 @@ class Prover:
             by_prover = steps_cache[expr_class] = {}
         steps = by_prover.get((cls, rules_of))
         if steps is None:
-            steps = {bit: [] for bit in cls.bits.values()}
-            cls.collect_steps(expr_class, steps, rules_of or expr_class)
-            steps = {bit: tuple(s) for bit, s in steps.items() if s}
+            steps = {}
+            for pred, bit in cls.bits.items():
+                found = (cls.specific_steps(pred, bit, expr_class,
+                                            rules_of or expr_class)
+                         + cls.general_steps(pred, bit, expr_class))
+                if found:
+                    steps[bit] = tuple(found)
             by_prover[cls, rules_of] = steps
         return steps
 
     @classmethod
-    def collect_steps(cls, expr_class, steps, rules_of):
+    def specific_steps(cls, pred, bit, expr_class, rules_of):
         """
-        Add the handlers and rules of the class and its superclasses to
-        ``steps``, with the rules of ``rules_of`` for the class itself. For
-        ``Expr`` and what is above it there are only handlers, which are used
-        if there is none for a more specific class.
+        The handler and the rules of the most specific class which has either
+        for the predicate, with the rules of ``rules_of`` for the class itself.
+        The handler is the one which the dispatcher of the predicate chooses.
+        Above ``Expr`` there are no rules, and ``expr.is_<name>`` is looked up
+        before the handler.
+
+        For the predicates in ``passed_on``, the rules of the class are
+        followed by what a class without rules has.
         """
-        specific = handled = 0
-        # Virtual superclasses, such as abstract base classes, come after the
-        # classes which are their subclasses.
-        virtual = []
-        for pred, bit in cls.bits.items():
-            for types, handler in pred.handler.funcs.items():
-                if (len(types) == 1 and types[0] not in expr_class.__mro__
-                        and issubclass(expr_class, types[0])):
-                    virtual.append((types[0], bit, handler))
+        chosen = next((c for c, in pred.handler.ordering
+                       if issubclass(expr_class, c) and c is not cls.general),
+                      None)
+        steps = []
         for c in expr_class.__mro__:
-            general = issubclass(Expr, c)
-            for v in virtual[:]:
-                if not issubclass(c, v[0]):
-                    steps[v[1]].append((HANDLER, v[2]))
-                    handled |= v[1]
-                    virtual.remove(v)
-            if c is Expr:
-                cls.add_old_assumptions(expr_class, steps, specific)
-            elif c in (Add, Mul, Pow):
-                cls.add_compound_old_assumptions(c, steps)
-            found = 0
-            for pred, bit in cls.bits.items():
-                handler = pred.handler.funcs.get((c,))
-                if handler is not None and not (general and handled & bit):
-                    steps[bit].append((HANDLER, handler))
-                    found |= bit
-            if not general:
-                handled |= found
-                specific |= found
-                if c not in cls.not_inherited:
-                    rules_class = rules_of if c is expr_class else c
-                    specific |= cls.declared.get(rules_class, 0)
-                    for bit, rules in cls.rules.get(rules_class, {}).items():
-                        steps[bit].extend(cls.applicable(rules, expr_class))
-        for _, bit, handler in virtual:
-            steps[bit].append((HANDLER, handler))
+            if c is cls.general or (chosen is not None
+                                    and not issubclass(c, chosen)):
+                break
+            if c is Expr and c is not chosen:
+                steps += cls.old_assumption(expr_class, pred)
+            rules = cls.class_rules(c, bit, expr_class, rules_of)
+            if c is chosen:
+                return steps + [(HANDLER, pred.handler.funcs[c,])] + rules
+            steps += rules
+            if rules and pred.name not in cls.passed_on.get(c, ()):
+                return steps
+        if chosen is not None:
+            steps.append((HANDLER, pred.handler.funcs[chosen,]))
+        return steps
 
     @classmethod
-    def applicable(cls, rules, expr_class):
-        """The rules which apply to expressions of the class."""
-        return rules
+    def class_rules(cls, c, bit, expr_class, rules_of):
+        """The rules of the class ``c`` for expressions of ``expr_class``."""
+        return list(cls.rules.get(rules_of if c is expr_class else c, {})
+                    .get(bit, ()))
 
     @classmethod
-    def add_old_assumptions(cls, expr_class, steps, specific):
-        pass
+    def general_steps(cls, pred, bit, expr_class):
+        """What holds for any expression of the kind, last."""
+        handler = pred.handler.funcs.get((cls.general,))
+        steps = [] if handler is None else [(HANDLER, handler)]
+        return steps + list(cls.rules.get(cls.general, {}).get(bit, ()))
 
     @classmethod
-    def add_compound_old_assumptions(cls, compound, steps):
-        pass
+    def old_assumption(cls, expr_class, pred):
+        return []
 
 
 class NumberProver(Prover):
@@ -313,22 +315,27 @@ class NumberProver(Prover):
     implied_by_true = number_tables.IMPLIED_BY_TRUE
     implied_by_false = number_tables.IMPLIED_BY_FALSE
     deduced = number_tables.DEDUCED
-    declared = {**number_tables.DECLARED, **matrix_tables.SCALAR_DECLARED}
     rules = {**number_tables.RULES, **matrix_tables.SCALAR_RULES}
+    general = object
 
     # The predicates of an expression which are looked up as
-    # ``expr.is_<name>`` if there is no rule for its class.
+    # ``expr.is_<name>`` if no class below Expr has a handler or rules for
+    # them.
     old_assumptions = (
         'positive', 'negative', 'zero', 'nonzero', 'nonnegative',
         'nonpositive', 'real', 'imaginary', 'complex', 'integer', 'rational',
         'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite')
 
-    # Those which are looked up for a sum, product or power before the
-    # handlers and rules of Add, Mul and Pow. The value is cached on the
-    # expression. Whether a product is zero is decided from its factors.
-    compound_old_assumptions = (
-        'zero', 'nonnegative', 'nonpositive', 'irrational', 'transcendental',
-        'odd', 'composite')
+    # Those which have rules for these classes, and are then decided as for
+    # a class without rules, by is_<name> and the handler of Basic, which
+    # decide more of them than the rules.
+    passed_on = {
+        Add: ('zero', 'nonnegative', 'nonpositive', 'odd'),
+        Mul: ('odd',),
+        Pow: ('zero', 'odd', 'transcendental'),
+        acot: ('negative',),
+        exp: ('negative',),
+    }
 
     # Those which are known of a number such as 3 or pi.
     number_assumptions = (
@@ -357,40 +364,28 @@ class NumberProver(Prover):
                      true | t & ~false, false | f & ~true)
 
     @classmethod
-    def collect_steps(cls, expr_class, steps, rules_of):
+    def general_steps(cls, pred, bit, expr_class):
         """
-        Last come the rules about predicates of the same object.
+        Last come the rules about predicates of the same object, which are
+        not used for a matrix.
         """
-        super().collect_steps(expr_class, steps, rules_of)
-        if not issubclass(expr_class, MatrixExpr):
-            for bit, rules in cls.rules[object].items():
-                steps[bit].extend(rules)
+        if issubclass(expr_class, MatrixExpr):
+            return []
+        return super().general_steps(pred, bit, expr_class)
 
     @classmethod
-    def add_compound_old_assumptions(cls, compound, steps):
+    def old_assumption(cls, expr_class, pred):
         """
-        For a sum, product or power, some predicates are looked up before
-        the handlers and rules of ``Add``, ``Mul`` and ``Pow``, after those of
-        a subclass.
+        The lookup of ``expr.is_<name>``. That of a plain symbol is already in
+        its facts, and a subclass of Symbol can say more of itself in
+        is_<name> than its assumptions.
         """
-        for name in cls.compound_old_assumptions:
-            if name != 'zero' or compound is not Mul:
-                steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
-
-    @classmethod
-    def add_old_assumptions(cls, expr_class, steps, specific):
-        if issubclass(expr_class, (Add, Mul, Pow)):
-            if issubclass(expr_class, Add):
-                steps[PRIME].append((OLD_ASSUMPTION, 'is_prime'))
-        elif expr_class not in PLAIN_SYMBOLS:
-            # A subclass of Symbol can say more of itself than its
-            # assumptions, in is_<name>.
-            names = (cls.names if issubclass(expr_class, Symbol)
-                     else cls.old_assumptions)
-            for name in names:
-                if (not specific & cls.names[name]
-                        and hasattr(expr_class, 'is_' + name)):
-                    steps[cls.names[name]].append((OLD_ASSUMPTION, 'is_' + name))
+        name = pred.name
+        if ((name in cls.old_assumptions or issubclass(expr_class, Symbol))
+                and expr_class not in PLAIN_SYMBOLS
+                and hasattr(expr_class, 'is_' + name)):
+            return [(OLD_ASSUMPTION, 'is_' + name)]
+        return []
 
     def _equals(self, expr, number):
         """
@@ -425,10 +420,8 @@ class MatrixProver(Prover):
     implied_by_true = matrix_tables.IMPLIED_BY_TRUE
     implied_by_false = matrix_tables.IMPLIED_BY_FALSE
     deduced = matrix_tables.DEDUCED
-    declared = matrix_tables.DECLARED
     rules = matrix_tables.RULES
-    # MatMul is a subclass of Mul, whose rules are for a number times a matrix.
-    not_inherited = (Mul,)
+    general = MatrixExpr
 
     def other(self):
         return self.query.numbers
@@ -455,23 +448,26 @@ class MatrixProver(Prover):
         return Facts(expr, args, self.steps_for(cls), true, false)
 
     @classmethod
-    def collect_steps(cls, expr_class, steps, rules_of):
-        """Whether a matrix expression is square is seen from its shape."""
-        super().collect_steps(expr_class, steps, rules_of)
-        if (issubclass(expr_class, MatrixExpr)
-                and not issubclass(expr_class, SHAPELESS)):
-            steps[SQUARE].append((SHAPE,))
-
-    @classmethod
-    def applicable(cls, rules, expr_class):
+    def class_rules(cls, c, bit, expr_class, rules_of):
         """
         A matrix without a shape has no arguments. Of the rules of its
         superclass, only those about the matrix itself apply to it.
         """
+        rules = super().class_rules(c, bit, expr_class, rules_of)
         if issubclass(expr_class, SHAPELESS):
             return [rule for rule in rules if rule[0] == WHEN
                     and all(p[0] == -1 for p in rule[1] + rule[2])]
         return rules
+
+    @classmethod
+    def general_steps(cls, pred, bit, expr_class):
+        """Whether a matrix expression is square is seen from its shape."""
+        if not issubclass(expr_class, MatrixExpr):
+            return []
+        steps = super().general_steps(pred, bit, expr_class)
+        if bit == SQUARE and not issubclass(expr_class, SHAPELESS):
+            steps.append((SHAPE,))
+        return steps
 
     def evaluate(self, bit, facts):
         rows, cols = facts.expr.shape
