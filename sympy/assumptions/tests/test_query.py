@@ -2948,3 +2948,18 @@ def test_false_assumptions():
     assert ask(Q.positive(1), False) is True
     assert _ask_recursive(Q.positive(1), False) is True
     assert _ask_recursive(Q.real(x), False) is None
+
+
+def test_powers_which_are_algebraic_or_extended_real():
+    for e in (1/x, x**-2, 1/sqrt(x)):
+        for a in (Q.zero(x), Q.integer(x), Q.algebraic(x)):
+            for pred in (Q.transcendental, Q.positive_infinite,
+                         Q.negative_infinite):
+                assert _ask_recursive(pred(e), a) is False
+        assert _ask_recursive(Q.transcendental(e), Q.infinite(x)) is False
+    for b in (2, S.Half, pi):
+        assert _ask_recursive(Q.extended_real(b**x), Q.extended_real(x)) is True
+    assert _ask_recursive(Q.extended_real(y**x),
+                          Q.positive(y) & Q.negative_infinite(x)) is True
+    assert _ask_recursive(Q.extended_real(I*oo)) is False
+    assert _ask_recursive(Q.extended_real(1 + I*oo)) is False

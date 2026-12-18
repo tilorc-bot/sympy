@@ -355,14 +355,14 @@ C37 = (HERMITIAN|REAL|EXTENDED_REAL|COMPLEX|FINITE|NONZERO|EXTENDED_NONZERO|COMM
 C38 = (ANTIHERMITIAN|IMAGINARY|COMPLEX|FINITE|COMMUTATIVE, REAL|EXTENDED_REAL|INTEGER|RATIONAL|IRRATIONAL|INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|POSITIVE|NEGATIVE|ZERO|EXTENDED_POSITIVE|EXTENDED_NEGATIVE|NONZERO|NONPOSITIVE|NONNEGATIVE|EXTENDED_NONZERO|EXTENDED_NONPOSITIVE|EXTENDED_NONNEGATIVE|EVEN|ODD|PRIME|COMPOSITE)
 C39 = (0, PRIME)
 C40 = (HERMITIAN|REAL|EXTENDED_REAL|COMPLEX|ALGEBRAIC|INTEGER|RATIONAL|FINITE|POSITIVE|EXTENDED_POSITIVE|NONZERO|NONNEGATIVE|EXTENDED_NONZERO|EXTENDED_NONNEGATIVE|PRIME|COMMUTATIVE, IMAGINARY|TRANSCENDENTAL|IRRATIONAL|INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|NEGATIVE|ZERO|EXTENDED_NEGATIVE|NONPOSITIVE|EXTENDED_NONPOSITIVE|COMPOSITE)
-C41 = (0, POSITIVE_INFINITE)
-C42 = (0, NEGATIVE_INFINITE)
-C43 = (0, IRRATIONAL)
-C44 = (HERMITIAN|REAL|EXTENDED_REAL|COMPLEX|IRRATIONAL|FINITE|NONZERO|EXTENDED_NONZERO|COMMUTATIVE, IMAGINARY|INTEGER|RATIONAL|INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|ZERO|EVEN|ODD|PRIME|COMPOSITE)
-C45 = (0, ODD)
-C46 = (0, COMPOSITE)
-C47 = (HERMITIAN|REAL|EXTENDED_REAL|COMPLEX|ALGEBRAIC|INTEGER|RATIONAL|FINITE|POSITIVE|EXTENDED_POSITIVE|NONZERO|NONNEGATIVE|EXTENDED_NONZERO|EXTENDED_NONNEGATIVE|COMPOSITE|COMMUTATIVE, IMAGINARY|TRANSCENDENTAL|IRRATIONAL|INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|NEGATIVE|ZERO|EXTENDED_NEGATIVE|NONPOSITIVE|EXTENDED_NONPOSITIVE|PRIME)
-C48 = (0, TRANSCENDENTAL)
+C41 = (0, TRANSCENDENTAL)
+C42 = (0, POSITIVE_INFINITE)
+C43 = (0, NEGATIVE_INFINITE)
+C44 = (0, IRRATIONAL)
+C45 = (HERMITIAN|REAL|EXTENDED_REAL|COMPLEX|IRRATIONAL|FINITE|NONZERO|EXTENDED_NONZERO|COMMUTATIVE, IMAGINARY|INTEGER|RATIONAL|INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|ZERO|EVEN|ODD|PRIME|COMPOSITE)
+C46 = (0, ODD)
+C47 = (0, COMPOSITE)
+C48 = (HERMITIAN|REAL|EXTENDED_REAL|COMPLEX|ALGEBRAIC|INTEGER|RATIONAL|FINITE|POSITIVE|EXTENDED_POSITIVE|NONZERO|NONNEGATIVE|EXTENDED_NONZERO|EXTENDED_NONNEGATIVE|COMPOSITE|COMMUTATIVE, IMAGINARY|TRANSCENDENTAL|IRRATIONAL|INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|NEGATIVE|ZERO|EXTENDED_NEGATIVE|NONPOSITIVE|EXTENDED_NONPOSITIVE|PRIME)
 C49 = (COMPLEX|TRANSCENDENTAL|FINITE|COMMUTATIVE, ALGEBRAIC|INTEGER|RATIONAL|INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|ZERO|EVEN|ODD|PRIME|COMPOSITE)
 C50 = (0, INFINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE)
 C51 = (INFINITE|COMMUTATIVE, REAL|IMAGINARY|COMPLEX|ALGEBRAIC|TRANSCENDENTAL|INTEGER|RATIONAL|IRRATIONAL|FINITE|POSITIVE|NEGATIVE|ZERO|NONZERO|NONPOSITIVE|NONNEGATIVE|EVEN|ODD|PRIME|COMPOSITE)
@@ -426,173 +426,178 @@ R49 = (COUNT, (COMPOSITE, 0, ((COMPOSITE, True), )), (INTEGER, 0, ((INTEGER, Tru
 R50 = (COUNT, (0, FINITE, ((FINITE, False), )), (FINITE, 0, ((FINITE, True), )), (), 2, (C20, C13, C13, C13))
 R51 = (COUNT, (0, FINITE, ((FINITE, False), )), (0, ZERO, ((ZERO, False), )), (), 0, (C13, C21, C21, C21))
 R52 = (COUNT, (0, EXTENDED_REAL, ((EXTENDED_REAL, False), )), (EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), (), 2, (C35, C13, C13, C13))
-R53 = (COUNT, (EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), (EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), (), 0, (C3, C14, C3, C14))
-R54 = (COUNT, (0, RATIONAL, ((RATIONAL, False), )), (RATIONAL, 0, ((RATIONAL, True), )), (), 2, (C23, C13, C13, C13))
-R55 = (COUNT, (0, RATIONAL, ((RATIONAL, False), )), (RATIONAL, ZERO, ((RATIONAL, True), (ZERO, False), )), (), 2, (C13, C24, C13, C13))
-R56 = (COUNT, (0, ALGEBRAIC, ((ALGEBRAIC, False), )), (ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (), 2, (C25, C13, C13, C13))
-R57 = (COUNT, (0, ALGEBRAIC, ((ALGEBRAIC, False), )), (ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), (), 2, (C13, C26, C13, C13))
-R58 = (COUNT, (0, COMPLEX, ((COMPLEX, False), )), (COMPLEX, 0, ((COMPLEX, True), )), (), 2, (C29, C13, C13, C13))
-R59 = (COUNT, (0, COMPLEX, ((COMPLEX, False), )), (COMPLEX, ZERO, ((COMPLEX, True), (ZERO, False), )), (), 2, (C13, C30, C13, C13))
-R60 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), (1, REAL, 0, ((REAL, True), )), ), (), C10)
-R61 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), ), (), C8)
-R62 = (WHEN, ((0, REAL, ZERO, ((REAL, True), (ZERO, False), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C27)
-R63 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C27)
-R64 = (WHEN, ((0, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C27)
-R65 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C28)
-R66 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (1, EVEN, 0, ((EVEN, True), )), ), (), C27)
-R67 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (1, ODD, 0, ((ODD, True), )), ), (), C38)
-R68 = (WHEN, ((0, 0, FINITE, ((FINITE, False), )), (1, EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), ), (), C21)
-R69 = (WHEN, ((0, INFINITE, 0, ((INFINITE, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C8)
-R70 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), (1, 0, INTEGER, ((INTEGER, False), )), (-2, INTEGER, 0, ((INTEGER, True), )), ), (), C38)
-R71 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, REAL, RATIONAL, ((REAL, True), (RATIONAL, False), )), ), (), C18)
-R72 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C18)
-R73 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, RATIONAL, 0, ((RATIONAL, True), )), (-2, 0, INTEGER, ((INTEGER, False), )), ), (), C18)
-R74 = (WHEN, ((0, REAL, ZERO, ((REAL, True), (ZERO, False), )), (1, EVEN, 0, ((EVEN, True), )), ), (), C10)
-R75 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), (1, ODD, 0, ((ODD, True), )), ), (), C15)
-R76 = (WHEN, ((1, ZERO, 0, ((ZERO, True), )), ), (), C10)
-R77 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, EVEN, 0, ((EVEN, True), )), ), (), C2)
-R78 = (WHEN, ((0, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), (1, ODD, 0, ((ODD, True), )), ), (), C2)
-R79 = (WHEN, ((0, NONZERO, 0, ((NONZERO, True), )), (1, FINITE, 0, ((FINITE, True), )), (-1, REAL, 0, ((REAL, True), )), ), (), C37)
-R80 = (WHEN, ((1, ZERO, 0, ((ZERO, True), )), ), (), C5)
-R81 = (WHEN, ((0, INTEGER, 0, ((INTEGER, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C5)
-R82 = (WHEN, ((1, INTEGER, 0, ((INTEGER, True), )), ), ((0, 0, True),), C5)
-R83 = (WHEN, ((1, INTEGER, 0, ((INTEGER, True), )), ), ((0, 1, True),), C5)
-R84 = (WHEN, ((0, INTEGER, 0, ((INTEGER, True), )), (1, INTEGER|NEGATIVE, 0, ((INTEGER, True), (NEGATIVE, True), )), ), ((0, 0, False), (0, 1, False)), C22)
-R85 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), (1, FINITE, 0, ((FINITE, True), )), ), (), C9)
-R86 = (WHEN, ((0, EVEN, 0, ((EVEN, True), )), (1, INTEGER|POSITIVE, 0, ((INTEGER, True), (POSITIVE, True), )), ), (), C6)
-R87 = (WHEN, ((0, ODD, 0, ((ODD, True), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C7)
-R88 = (WHEN, ((0, RATIONAL, ZERO, ((RATIONAL, True), (ZERO, False), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C23)
-R89 = (WHEN, ((0, RATIONAL, 0, ((RATIONAL, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C23)
-R90 = (WHEN, ((1, RATIONAL, 0, ((RATIONAL, True), )), ), ((0, 0, True),), C23)
-R91 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C23)
-R92 = (WHEN, ((0, IRRATIONAL, 0, ((IRRATIONAL, True), )), ), ((1, 1, True),), C24)
-R93 = (WHEN, ((0, PRIME, 0, ((PRIME, True), )), (1, RATIONAL, INTEGER, ((INTEGER, False), (RATIONAL, True), )), ), (), C24)
-R94 = (WHEN, ((0, COMPLEX, ALGEBRAIC, ((COMPLEX, True), (ALGEBRAIC, False), )), (1, INTEGER, ZERO, ((INTEGER, True), (ZERO, False), )), ), (), C26)
-R95 = (WHEN, ((0, ODD, 0, ((ODD, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C17)
-R96 = (WHEN, ((0, PRIME, 0, ((PRIME, True), )), ), ((1, 0, True),), C40)
-R97 = (WHEN, ((0, INTEGER, PRIME, ((INTEGER, True), (PRIME, False), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C39)
-R98 = (WHEN, ((0, INTEGER, 0, ((INTEGER, True), )), (1, INTEGER, 0, ((INTEGER, True), )), ), ((1, 0, False),), C39)
-R99 = (WHEN, ((0, ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), (1, RATIONAL, 0, ((RATIONAL, True), )), ), (), C25)
-R100 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (1, RATIONAL, NEGATIVE, ((RATIONAL, True), (NEGATIVE, False), )), ), (), C25)
-R101 = (WHEN, ((0, ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), (1, ALGEBRAIC, RATIONAL, ((ALGEBRAIC, True), (RATIONAL, False), )), ), ((0, 0, False),), C26)
-R102 = (WHEN, ((0, COMPLEX, ZERO, ((COMPLEX, True), (ZERO, False), )), (1, COMPLEX, 0, ((COMPLEX, True), )), ), (), C29)
-R103 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), (1, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C29)
-R104 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), (1, POSITIVE|EVEN, 0, ((POSITIVE, True), (EVEN, True), )), ), (), C0)
-R105 = (WHEN, ((0, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C3)
-R106 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), (1, FINITE, 0, ((FINITE, True), )), ), (), C20)
-R107 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), (1, FINITE, NEGATIVE, ((FINITE, True), (NEGATIVE, False), )), ), (), C20)
-R108 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C21)
-R109 = (WHEN, ((0, 0, COMMUTATIVE, ((COMMUTATIVE, False), )), (1, 0, ZERO, ((ZERO, False), )), ), (), C21)
-R110 = (WHEN, ((-5, ZERO, 0, ((ZERO, True), )), ), (), C23)
-R111 = (WHEN, ((0, RATIONAL, 0, ((RATIONAL, True), )), (-5, 0, ZERO, ((ZERO, False), )), ), (), C24)
-R112 = (WHEN, ((-5, ZERO, 0, ((ZERO, True), )), ), (), C25)
-R113 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (-5, 0, ZERO, ((ZERO, False), )), ), (), C26)
-R114 = (WHEN, ((-5, NEGATIVE, 0, ((NEGATIVE, True), )), (-6, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C10)
-R115 = (WHEN, ((-5, NONPOSITIVE, 0, ((NONPOSITIVE, True), )), (-6, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C1)
-R116 = (WHEN, ((0, RATIONAL, 0, ((RATIONAL, True), )), ), (), C24)
-R117 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), ), (), C26)
-R118 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C27)
-R119 = (WHEN, ((0, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C10)
-R120 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C15)
-R121 = (WHEN, ((0, 0, REAL, ((REAL, False), )), ), (), C11)
-R122 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C23)
-R123 = (WHEN, ((0, RATIONAL, ZERO, ((RATIONAL, True), (ZERO, False), )), ), (), C24)
-R124 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C25)
-R125 = (WHEN, ((0, ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), ), (), C26)
-R126 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), (-5, NONPOSITIVE, 0, ((NONPOSITIVE, True), )), ), (), C10)
-R127 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), (-6, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C11)
-R128 = (WHEN, ((0, EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), ), (), C10)
-R129 = (WHEN, ((0, 0, EXTENDED_POSITIVE, ((EXTENDED_POSITIVE, False), )), ), (), C11)
-R130 = (WHEN, ((0, HERMITIAN, 0, ((HERMITIAN, True), )), ), (), C31)
-R131 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), ), (), C29)
-R132 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), ), (), C29)
-R133 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C10)
-R134 = (WHEN, ((0, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C8)
-R135 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C10)
-R136 = (WHEN, ((-3, INTEGER, 0, ((INTEGER, True), )), ), (), C27)
-R137 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (-3, 0, INTEGER, ((INTEGER, False), )), ), (), C28)
-R138 = (WHEN, ((-3, EVEN, 0, ((EVEN, True), )), ), (), C10)
-R139 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (-3, 0, EVEN, ((EVEN, False), )), ), (), C11)
-R140 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C2)
-R141 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C0)
-R142 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), ), (), C9)
-R143 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), ), (), C9)
-R144 = (WHEN, ((0, EXTENDED_REAL, NEGATIVE_INFINITE, ((EXTENDED_REAL, True), (NEGATIVE_INFINITE, False), )), ), (), C3)
-R145 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C18)
-R146 = (WHEN, ((-4, INTEGER, 0, ((INTEGER, True), )), (-3, 0, INTEGER, ((INTEGER, False), )), ), (), C38)
-R147 = (WHEN, ((-3, INTEGER, 0, ((INTEGER, True), )), ), (), C18)
-R148 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (-4, 0, INTEGER, ((INTEGER, False), )), ), (), C18)
-R149 = (WHEN, ((0, EXTENDED_REAL, POSITIVE_INFINITE, ((EXTENDED_REAL, True), (POSITIVE_INFINITE, False), )), ), (), C41)
-R150 = (WHEN, ((0, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C4)
-R151 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C5)
-R152 = (WHEN, ((0, INTEGER|POSITIVE, 0, ((INTEGER, True), (POSITIVE, True), )), ), (), C10)
-R153 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C6)
-R154 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), ), (), C27)
-R155 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), ), (), C27)
-R156 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C8)
-R157 = (WHEN, (), (), C18)
-R158 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), ), (), C27)
-R159 = (WHEN, ((0, 0, POSITIVE, ((POSITIVE, False), )), ), (), C28)
-R160 = (WHEN, ((-5, POSITIVE, 0, ((POSITIVE, True), )), ), (), C10)
-R161 = (WHEN, ((-5, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C11)
-R162 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), ), (), C18)
-R163 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), ), (), C29)
-R164 = (WHEN, ((0, INFINITE, 0, ((INFINITE, True), )), ), (), C21)
-R165 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C21)
-R166 = (WHEN, (), (), C42)
-R167 = (WHEN, ((-1, REAL, NEGATIVE, ((REAL, True), (NEGATIVE, False), )), ), (), C1)
-R168 = (WHEN, ((-1, REAL, POSITIVE, ((REAL, True), (POSITIVE, False), )), ), (), C16)
-R169 = (WHEN, ((-1, REAL, ZERO, ((REAL, True), (ZERO, False), )), ), (), C37)
-R170 = (WHEN, ((-1, REAL, NONZERO, ((REAL, True), (NONZERO, False), )), ), (), C8)
-R171 = (WHEN, ((-1, 0, REAL, ((REAL, False), )), ), (), C43)
-R172 = (WHEN, ((-1, REAL, RATIONAL, ((REAL, True), (RATIONAL, False), )), ), (), C44)
-R173 = (WHEN, ((-1, RATIONAL, 0, ((RATIONAL, True), )), ), (), C43)
-R174 = (WHEN, ((-1, 0, INTEGER, ((INTEGER, False), )), ), (), C45)
-R175 = (WHEN, ((-1, INTEGER, EVEN, ((INTEGER, True), (EVEN, False), )), ), (), C17)
-R176 = (WHEN, ((-1, 0, POSITIVE, ((POSITIVE, False), )), ), (), C46)
-R177 = (WHEN, ((-1, 0, INTEGER, ((INTEGER, False), )), ), (), C46)
-R178 = (WHEN, ((-1, INTEGER|POSITIVE, PRIME, ((INTEGER, True), (POSITIVE, True), (PRIME, False), )), ), ((-1, 0, False),), C47)
-R179 = (WHEN, (), ((-1, 0, True),), C46)
-R180 = (WHEN, ((-1, 0, COMPLEX, ((COMPLEX, False), )), ), (), C48)
-R181 = (WHEN, ((-1, COMPLEX, ALGEBRAIC, ((COMPLEX, True), (ALGEBRAIC, False), )), ), (), C49)
-R182 = (WHEN, ((-1, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), ), (), C48)
-R183 = (WHEN, ((-1, REAL, 0, ((REAL, True), )), ), (), C31)
-R184 = (WHEN, ((-1, COMMUTATIVE, REAL, ((REAL, False), (COMMUTATIVE, True), )), ), (), C32)
-R185 = (WHEN, ((-1, ZERO, 0, ((ZERO, True), )), ), (), C33)
-R186 = (WHEN, ((-1, IMAGINARY, 0, ((IMAGINARY, True), )), ), (), C33)
-R187 = (WHEN, ((-1, COMMUTATIVE, IMAGINARY|ZERO, ((IMAGINARY, False), (ZERO, False), (COMMUTATIVE, True), )), ), (), C34)
-R188 = (WHEN, ((-1, FINITE, 0, ((FINITE, True), )), ), (), C50)
-R189 = (WHEN, ((-1, COMMUTATIVE, FINITE, ((FINITE, False), (COMMUTATIVE, True), )), ), (), C51)
-R190 = (WHEN, ((-1, FINITE, 0, ((FINITE, True), )), ), (), C41)
-R191 = (WHEN, ((-1, COMPLEX, 0, ((COMPLEX, True), )), ), (), C41)
-R192 = (WHEN, ((-1, FINITE, 0, ((FINITE, True), )), ), (), C42)
-R193 = (WHEN, ((-1, COMPLEX, 0, ((COMPLEX, True), )), ), (), C42)
-R194 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C3)
-R195 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C3)
-R196 = (WHEN, ((-1, 0, POSITIVE_INFINITE|POSITIVE, ((POSITIVE_INFINITE, False), (POSITIVE, False), )), ), (), C52)
-R197 = (WHEN, ((-1, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C14)
-R198 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C14)
-R199 = (WHEN, ((-1, 0, NEGATIVE_INFINITE|NEGATIVE, ((NEGATIVE_INFINITE, False), (NEGATIVE, False), )), ), (), C53)
-R200 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C54)
-R201 = (WHEN, ((-1, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C54)
-R202 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C54)
-R203 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C54)
-R204 = (WHEN, ((-1, 0, POSITIVE_INFINITE|NEGATIVE_INFINITE|POSITIVE|NEGATIVE, ((POSITIVE_INFINITE, False), (NEGATIVE_INFINITE, False), (POSITIVE, False), (NEGATIVE, False), )), ), (), C55)
-R205 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C0)
-R206 = (WHEN, ((-1, ZERO, 0, ((ZERO, True), )), ), (), C0)
-R207 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C0)
-R208 = (WHEN, ((-1, 0, POSITIVE_INFINITE|POSITIVE|ZERO, ((POSITIVE_INFINITE, False), (POSITIVE, False), (ZERO, False), )), ), (), C56)
-R209 = (WHEN, ((-1, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C19)
-R210 = (WHEN, ((-1, ZERO, 0, ((ZERO, True), )), ), (), C19)
-R211 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C19)
-R212 = (WHEN, ((-1, 0, NEGATIVE_INFINITE|NEGATIVE|ZERO, ((NEGATIVE_INFINITE, False), (NEGATIVE, False), (ZERO, False), )), ), (), C57)
-R213 = (WHEN, ((-1, REAL, 0, ((REAL, True), )), ), (), C35)
-R214 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C35)
-R215 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C35)
-R216 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C35)
-R217 = (WHEN, ((-1, 0, REAL|POSITIVE_INFINITE|NEGATIVE_INFINITE, ((REAL, False), (POSITIVE_INFINITE, False), (NEGATIVE_INFINITE, False), )), ), (), C36)
-R218 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C35)
-R219 = (WHEN, ((0, COMMUTATIVE, 0, ((COMMUTATIVE, True), )), ), (), C20)
+R53 = (COUNT, (IMAGINARY, 0, ((IMAGINARY, True), )), (EXTENDED_REAL, ZERO, ((EXTENDED_REAL, True), (ZERO, False), )), (), 0, (C13, C36, C13, C36))
+R54 = (COUNT, (EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), (EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), (), 0, (C3, C14, C3, C14))
+R55 = (COUNT, (0, RATIONAL, ((RATIONAL, False), )), (RATIONAL, 0, ((RATIONAL, True), )), (), 2, (C23, C13, C13, C13))
+R56 = (COUNT, (0, RATIONAL, ((RATIONAL, False), )), (RATIONAL, ZERO, ((RATIONAL, True), (ZERO, False), )), (), 2, (C13, C24, C13, C13))
+R57 = (COUNT, (0, ALGEBRAIC, ((ALGEBRAIC, False), )), (ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (), 2, (C25, C13, C13, C13))
+R58 = (COUNT, (0, ALGEBRAIC, ((ALGEBRAIC, False), )), (ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), (), 2, (C13, C26, C13, C13))
+R59 = (COUNT, (0, COMPLEX, ((COMPLEX, False), )), (COMPLEX, 0, ((COMPLEX, True), )), (), 2, (C29, C13, C13, C13))
+R60 = (COUNT, (0, COMPLEX, ((COMPLEX, False), )), (COMPLEX, ZERO, ((COMPLEX, True), (ZERO, False), )), (), 2, (C13, C30, C13, C13))
+R61 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), (1, REAL, 0, ((REAL, True), )), ), (), C10)
+R62 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), ), (), C8)
+R63 = (WHEN, ((0, REAL, ZERO, ((REAL, True), (ZERO, False), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C27)
+R64 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C27)
+R65 = (WHEN, ((0, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C27)
+R66 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C28)
+R67 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (1, EVEN, 0, ((EVEN, True), )), ), (), C27)
+R68 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (1, ODD, 0, ((ODD, True), )), ), (), C38)
+R69 = (WHEN, ((0, 0, FINITE, ((FINITE, False), )), (1, EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), ), (), C21)
+R70 = (WHEN, ((0, INFINITE, 0, ((INFINITE, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C8)
+R71 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), (1, 0, INTEGER, ((INTEGER, False), )), (-2, INTEGER, 0, ((INTEGER, True), )), ), (), C38)
+R72 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, REAL, RATIONAL, ((REAL, True), (RATIONAL, False), )), ), (), C18)
+R73 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C18)
+R74 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, RATIONAL, 0, ((RATIONAL, True), )), (-2, 0, INTEGER, ((INTEGER, False), )), ), (), C18)
+R75 = (WHEN, ((0, REAL, ZERO, ((REAL, True), (ZERO, False), )), (1, EVEN, 0, ((EVEN, True), )), ), (), C10)
+R76 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), (1, ODD, 0, ((ODD, True), )), ), (), C15)
+R77 = (WHEN, ((1, ZERO, 0, ((ZERO, True), )), ), (), C10)
+R78 = (WHEN, ((0, REAL, 0, ((REAL, True), )), (1, EVEN, 0, ((EVEN, True), )), ), (), C2)
+R79 = (WHEN, ((0, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), (1, ODD, 0, ((ODD, True), )), ), (), C2)
+R80 = (WHEN, ((0, NONZERO, 0, ((NONZERO, True), )), (1, FINITE, 0, ((FINITE, True), )), (-1, REAL, 0, ((REAL, True), )), ), (), C37)
+R81 = (WHEN, ((1, ZERO, 0, ((ZERO, True), )), ), (), C5)
+R82 = (WHEN, ((0, INTEGER, 0, ((INTEGER, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C5)
+R83 = (WHEN, ((1, INTEGER, 0, ((INTEGER, True), )), ), ((0, 0, True),), C5)
+R84 = (WHEN, ((1, INTEGER, 0, ((INTEGER, True), )), ), ((0, 1, True),), C5)
+R85 = (WHEN, ((0, INTEGER, 0, ((INTEGER, True), )), (1, INTEGER|NEGATIVE, 0, ((INTEGER, True), (NEGATIVE, True), )), ), ((0, 0, False), (0, 1, False)), C22)
+R86 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), (1, FINITE, 0, ((FINITE, True), )), ), (), C9)
+R87 = (WHEN, ((0, EVEN, 0, ((EVEN, True), )), (1, INTEGER|POSITIVE, 0, ((INTEGER, True), (POSITIVE, True), )), ), (), C6)
+R88 = (WHEN, ((0, ODD, 0, ((ODD, True), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C7)
+R89 = (WHEN, ((0, RATIONAL, ZERO, ((RATIONAL, True), (ZERO, False), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C23)
+R90 = (WHEN, ((0, RATIONAL, 0, ((RATIONAL, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C23)
+R91 = (WHEN, ((1, RATIONAL, 0, ((RATIONAL, True), )), ), ((0, 0, True),), C23)
+R92 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C23)
+R93 = (WHEN, ((0, IRRATIONAL, 0, ((IRRATIONAL, True), )), ), ((1, 1, True),), C24)
+R94 = (WHEN, ((0, PRIME, 0, ((PRIME, True), )), (1, RATIONAL, INTEGER, ((INTEGER, False), (RATIONAL, True), )), ), (), C24)
+R95 = (WHEN, ((0, COMPLEX, ALGEBRAIC, ((COMPLEX, True), (ALGEBRAIC, False), )), (1, INTEGER, ZERO, ((INTEGER, True), (ZERO, False), )), ), (), C26)
+R96 = (WHEN, ((0, ODD, 0, ((ODD, True), )), (1, INTEGER, NEGATIVE, ((INTEGER, True), (NEGATIVE, False), )), ), (), C17)
+R97 = (WHEN, ((0, PRIME, 0, ((PRIME, True), )), ), ((1, 0, True),), C40)
+R98 = (WHEN, ((0, INTEGER, PRIME, ((INTEGER, True), (PRIME, False), )), (1, INTEGER, 0, ((INTEGER, True), )), ), (), C39)
+R99 = (WHEN, ((0, INTEGER, 0, ((INTEGER, True), )), (1, INTEGER, 0, ((INTEGER, True), )), ), ((1, 0, False),), C39)
+R100 = (WHEN, ((0, ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), (1, RATIONAL, 0, ((RATIONAL, True), )), ), (), C25)
+R101 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (1, RATIONAL, NEGATIVE, ((RATIONAL, True), (NEGATIVE, False), )), ), (), C25)
+R102 = (WHEN, ((0, ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), (1, ALGEBRAIC, RATIONAL, ((ALGEBRAIC, True), (RATIONAL, False), )), ), ((0, 0, False),), C26)
+R103 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (1, RATIONAL, 0, ((RATIONAL, True), )), ), (), C41)
+R104 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (1, RATIONAL, 0, ((RATIONAL, True), )), ), (), C42)
+R105 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (1, RATIONAL, 0, ((RATIONAL, True), )), ), (), C43)
+R106 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), (1, POSITIVE|EVEN, 0, ((POSITIVE, True), (EVEN, True), )), ), (), C0)
+R107 = (WHEN, ((0, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C3)
+R108 = (WHEN, ((0, COMPLEX, ZERO, ((COMPLEX, True), (ZERO, False), )), (1, COMPLEX, 0, ((COMPLEX, True), )), ), (), C29)
+R109 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), (1, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C29)
+R110 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), (1, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C0)
+R111 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), (1, FINITE, 0, ((FINITE, True), )), ), (), C20)
+R112 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), (1, FINITE, NEGATIVE, ((FINITE, True), (NEGATIVE, False), )), ), (), C20)
+R113 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), (1, EXTENDED_NEGATIVE, 0, ((EXTENDED_NEGATIVE, True), )), ), (), C21)
+R114 = (WHEN, ((0, 0, COMMUTATIVE, ((COMMUTATIVE, False), )), (1, 0, ZERO, ((ZERO, False), )), ), (), C21)
+R115 = (WHEN, ((-5, ZERO, 0, ((ZERO, True), )), ), (), C23)
+R116 = (WHEN, ((0, RATIONAL, 0, ((RATIONAL, True), )), (-5, 0, ZERO, ((ZERO, False), )), ), (), C24)
+R117 = (WHEN, ((-5, ZERO, 0, ((ZERO, True), )), ), (), C25)
+R118 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), (-5, 0, ZERO, ((ZERO, False), )), ), (), C26)
+R119 = (WHEN, ((-5, NEGATIVE, 0, ((NEGATIVE, True), )), (-6, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C10)
+R120 = (WHEN, ((-5, NONPOSITIVE, 0, ((NONPOSITIVE, True), )), (-6, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C1)
+R121 = (WHEN, ((0, RATIONAL, 0, ((RATIONAL, True), )), ), (), C24)
+R122 = (WHEN, ((0, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), ), (), C26)
+R123 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C27)
+R124 = (WHEN, ((0, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C10)
+R125 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C15)
+R126 = (WHEN, ((0, 0, REAL, ((REAL, False), )), ), (), C11)
+R127 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C23)
+R128 = (WHEN, ((0, RATIONAL, ZERO, ((RATIONAL, True), (ZERO, False), )), ), (), C24)
+R129 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C25)
+R130 = (WHEN, ((0, ALGEBRAIC, ZERO, ((ALGEBRAIC, True), (ZERO, False), )), ), (), C26)
+R131 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), (-5, NONPOSITIVE, 0, ((NONPOSITIVE, True), )), ), (), C10)
+R132 = (WHEN, ((0, NEGATIVE, 0, ((NEGATIVE, True), )), (-6, NONNEGATIVE, 0, ((NONNEGATIVE, True), )), ), (), C11)
+R133 = (WHEN, ((0, EXTENDED_POSITIVE, 0, ((EXTENDED_POSITIVE, True), )), ), (), C10)
+R134 = (WHEN, ((0, 0, EXTENDED_POSITIVE, ((EXTENDED_POSITIVE, False), )), ), (), C11)
+R135 = (WHEN, ((0, HERMITIAN, 0, ((HERMITIAN, True), )), ), (), C31)
+R136 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), ), (), C29)
+R137 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), ), (), C29)
+R138 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C10)
+R139 = (WHEN, ((0, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C8)
+R140 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C10)
+R141 = (WHEN, ((-3, INTEGER, 0, ((INTEGER, True), )), ), (), C27)
+R142 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (-3, 0, INTEGER, ((INTEGER, False), )), ), (), C28)
+R143 = (WHEN, ((-3, EVEN, 0, ((EVEN, True), )), ), (), C10)
+R144 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (-3, 0, EVEN, ((EVEN, False), )), ), (), C11)
+R145 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C2)
+R146 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C0)
+R147 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), ), (), C9)
+R148 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), ), (), C9)
+R149 = (WHEN, ((0, EXTENDED_REAL, NEGATIVE_INFINITE, ((EXTENDED_REAL, True), (NEGATIVE_INFINITE, False), )), ), (), C3)
+R150 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C18)
+R151 = (WHEN, ((-4, INTEGER, 0, ((INTEGER, True), )), (-3, 0, INTEGER, ((INTEGER, False), )), ), (), C38)
+R152 = (WHEN, ((-3, INTEGER, 0, ((INTEGER, True), )), ), (), C18)
+R153 = (WHEN, ((0, IMAGINARY, 0, ((IMAGINARY, True), )), (-4, 0, INTEGER, ((INTEGER, False), )), ), (), C18)
+R154 = (WHEN, ((0, EXTENDED_REAL, POSITIVE_INFINITE, ((EXTENDED_REAL, True), (POSITIVE_INFINITE, False), )), ), (), C42)
+R155 = (WHEN, ((0, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C4)
+R156 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C5)
+R157 = (WHEN, ((0, INTEGER|POSITIVE, 0, ((INTEGER, True), (POSITIVE, True), )), ), (), C10)
+R158 = (WHEN, ((0, REAL, 0, ((REAL, True), )), ), (), C6)
+R159 = (WHEN, ((0, FINITE, 0, ((FINITE, True), )), ), (), C27)
+R160 = (WHEN, ((0, COMPLEX, 0, ((COMPLEX, True), )), ), (), C27)
+R161 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C8)
+R162 = (WHEN, (), (), C18)
+R163 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), ), (), C27)
+R164 = (WHEN, ((0, 0, POSITIVE, ((POSITIVE, False), )), ), (), C28)
+R165 = (WHEN, ((-5, POSITIVE, 0, ((POSITIVE, True), )), ), (), C10)
+R166 = (WHEN, ((-5, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C11)
+R167 = (WHEN, ((0, POSITIVE, 0, ((POSITIVE, True), )), ), (), C18)
+R168 = (WHEN, ((0, FINITE, ZERO, ((FINITE, True), (ZERO, False), )), ), (), C29)
+R169 = (WHEN, ((0, INFINITE, 0, ((INFINITE, True), )), ), (), C21)
+R170 = (WHEN, ((0, ZERO, 0, ((ZERO, True), )), ), (), C21)
+R171 = (WHEN, (), (), C43)
+R172 = (WHEN, ((-1, REAL, NEGATIVE, ((REAL, True), (NEGATIVE, False), )), ), (), C1)
+R173 = (WHEN, ((-1, REAL, POSITIVE, ((REAL, True), (POSITIVE, False), )), ), (), C16)
+R174 = (WHEN, ((-1, REAL, ZERO, ((REAL, True), (ZERO, False), )), ), (), C37)
+R175 = (WHEN, ((-1, REAL, NONZERO, ((REAL, True), (NONZERO, False), )), ), (), C8)
+R176 = (WHEN, ((-1, 0, REAL, ((REAL, False), )), ), (), C44)
+R177 = (WHEN, ((-1, REAL, RATIONAL, ((REAL, True), (RATIONAL, False), )), ), (), C45)
+R178 = (WHEN, ((-1, RATIONAL, 0, ((RATIONAL, True), )), ), (), C44)
+R179 = (WHEN, ((-1, 0, INTEGER, ((INTEGER, False), )), ), (), C46)
+R180 = (WHEN, ((-1, INTEGER, EVEN, ((INTEGER, True), (EVEN, False), )), ), (), C17)
+R181 = (WHEN, ((-1, 0, POSITIVE, ((POSITIVE, False), )), ), (), C47)
+R182 = (WHEN, ((-1, 0, INTEGER, ((INTEGER, False), )), ), (), C47)
+R183 = (WHEN, ((-1, INTEGER|POSITIVE, PRIME, ((INTEGER, True), (POSITIVE, True), (PRIME, False), )), ), ((-1, 0, False),), C48)
+R184 = (WHEN, (), ((-1, 0, True),), C47)
+R185 = (WHEN, ((-1, 0, COMPLEX, ((COMPLEX, False), )), ), (), C41)
+R186 = (WHEN, ((-1, COMPLEX, ALGEBRAIC, ((COMPLEX, True), (ALGEBRAIC, False), )), ), (), C49)
+R187 = (WHEN, ((-1, ALGEBRAIC, 0, ((ALGEBRAIC, True), )), ), (), C41)
+R188 = (WHEN, ((-1, REAL, 0, ((REAL, True), )), ), (), C31)
+R189 = (WHEN, ((-1, COMMUTATIVE, REAL, ((REAL, False), (COMMUTATIVE, True), )), ), (), C32)
+R190 = (WHEN, ((-1, ZERO, 0, ((ZERO, True), )), ), (), C33)
+R191 = (WHEN, ((-1, IMAGINARY, 0, ((IMAGINARY, True), )), ), (), C33)
+R192 = (WHEN, ((-1, COMMUTATIVE, IMAGINARY|ZERO, ((IMAGINARY, False), (ZERO, False), (COMMUTATIVE, True), )), ), (), C34)
+R193 = (WHEN, ((-1, FINITE, 0, ((FINITE, True), )), ), (), C50)
+R194 = (WHEN, ((-1, COMMUTATIVE, FINITE, ((FINITE, False), (COMMUTATIVE, True), )), ), (), C51)
+R195 = (WHEN, ((-1, FINITE, 0, ((FINITE, True), )), ), (), C42)
+R196 = (WHEN, ((-1, COMPLEX, 0, ((COMPLEX, True), )), ), (), C42)
+R197 = (WHEN, ((-1, FINITE, 0, ((FINITE, True), )), ), (), C43)
+R198 = (WHEN, ((-1, COMPLEX, 0, ((COMPLEX, True), )), ), (), C43)
+R199 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C3)
+R200 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C3)
+R201 = (WHEN, ((-1, 0, POSITIVE_INFINITE|POSITIVE, ((POSITIVE_INFINITE, False), (POSITIVE, False), )), ), (), C52)
+R202 = (WHEN, ((-1, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C14)
+R203 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C14)
+R204 = (WHEN, ((-1, 0, NEGATIVE_INFINITE|NEGATIVE, ((NEGATIVE_INFINITE, False), (NEGATIVE, False), )), ), (), C53)
+R205 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C54)
+R206 = (WHEN, ((-1, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C54)
+R207 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C54)
+R208 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C54)
+R209 = (WHEN, ((-1, 0, POSITIVE_INFINITE|NEGATIVE_INFINITE|POSITIVE|NEGATIVE, ((POSITIVE_INFINITE, False), (NEGATIVE_INFINITE, False), (POSITIVE, False), (NEGATIVE, False), )), ), (), C55)
+R210 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C0)
+R211 = (WHEN, ((-1, ZERO, 0, ((ZERO, True), )), ), (), C0)
+R212 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C0)
+R213 = (WHEN, ((-1, 0, POSITIVE_INFINITE|POSITIVE|ZERO, ((POSITIVE_INFINITE, False), (POSITIVE, False), (ZERO, False), )), ), (), C56)
+R214 = (WHEN, ((-1, NEGATIVE, 0, ((NEGATIVE, True), )), ), (), C19)
+R215 = (WHEN, ((-1, ZERO, 0, ((ZERO, True), )), ), (), C19)
+R216 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C19)
+R217 = (WHEN, ((-1, 0, NEGATIVE_INFINITE|NEGATIVE|ZERO, ((NEGATIVE_INFINITE, False), (NEGATIVE, False), (ZERO, False), )), ), (), C57)
+R218 = (WHEN, ((-1, REAL, 0, ((REAL, True), )), ), (), C35)
+R219 = (WHEN, ((-1, POSITIVE, 0, ((POSITIVE, True), )), ), (), C35)
+R220 = (WHEN, ((-1, POSITIVE_INFINITE, 0, ((POSITIVE_INFINITE, True), )), ), (), C35)
+R221 = (WHEN, ((-1, NEGATIVE_INFINITE, 0, ((NEGATIVE_INFINITE, True), )), ), (), C35)
+R222 = (WHEN, ((-1, 0, REAL|POSITIVE_INFINITE|NEGATIVE_INFINITE, ((REAL, False), (POSITIVE_INFINITE, False), (NEGATIVE_INFINITE, False), )), ), (), C36)
+R223 = (WHEN, ((0, EXTENDED_REAL, 0, ((EXTENDED_REAL, True), )), ), (), C35)
+R224 = (WHEN, ((0, COMMUTATIVE, 0, ((COMMUTATIVE, True), )), ), (), C20)
 
 DECLARED = {
     Abs:
@@ -602,7 +607,7 @@ DECLARED = {
     Mul:
         REAL|EXTENDED_REAL|IMAGINARY|COMPLEX|ALGEBRAIC|INTEGER|RATIONAL|FINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|POSITIVE|NEGATIVE|ZERO|EXTENDED_POSITIVE|EXTENDED_NEGATIVE|NONZERO|EVEN|ODD|PRIME,
     Pow:
-        REAL|EXTENDED_REAL|IMAGINARY|COMPLEX|ALGEBRAIC|INTEGER|RATIONAL|FINITE|NEGATIVE_INFINITE|POSITIVE|NEGATIVE|ZERO|EXTENDED_POSITIVE|NONZERO|EXTENDED_NONNEGATIVE|EVEN|ODD|PRIME,
+        REAL|EXTENDED_REAL|IMAGINARY|COMPLEX|ALGEBRAIC|TRANSCENDENTAL|INTEGER|RATIONAL|FINITE|POSITIVE_INFINITE|NEGATIVE_INFINITE|POSITIVE|NEGATIVE|ZERO|EXTENDED_POSITIVE|NONZERO|EXTENDED_NONNEGATIVE|EVEN|ODD|PRIME,
     acos: ALGEBRAIC|RATIONAL|POSITIVE|NONNEGATIVE,
     acot: REAL|ALGEBRAIC|RATIONAL|POSITIVE|NEGATIVE,
     asin: ALGEBRAIC|RATIONAL|POSITIVE,
@@ -702,154 +707,156 @@ RULES = {
         ODD: (R48,),
         PRIME: (R49,),
         FINITE: (R50, R51,),
-        EXTENDED_REAL: (R52,),
-        POSITIVE_INFINITE: (R53,),
-        NEGATIVE_INFINITE: (R53,),
-        EXTENDED_POSITIVE: (R53,),
-        EXTENDED_NEGATIVE: (R53,),
-        RATIONAL: (R54, R55,),
-        ALGEBRAIC: (R56, R57,),
-        COMPLEX: (R58, R59,),
+        EXTENDED_REAL: (R52, R53,),
+        POSITIVE_INFINITE: (R54,),
+        NEGATIVE_INFINITE: (R54,),
+        EXTENDED_POSITIVE: (R54,),
+        EXTENDED_NEGATIVE: (R54,),
+        RATIONAL: (R55, R56,),
+        ALGEBRAIC: (R57, R58,),
+        COMPLEX: (R59, R60,),
     },
     Pow: {
-        REAL: (R60, R61, R62, R63, R64, R65, R66, R67, R68, R69, R70,),
-        IMAGINARY: (R60, R64, R66, R67, R71, R72, R68, R73, R70,),
-        POSITIVE: (R60, R74, R75, R61, R76, R65, R68, R69,),
-        NEGATIVE: (R60, R77, R75, R78, R61, R65, R68, R69,),
-        NONZERO: (R60, R61, R79, R19, R76, R69,),
-        INTEGER: (R61, R65, R80, R81, R82, R83, R84, R68, R69,),
-        ZERO: (R61, R85, R68, R69,),
-        EVEN: (R61, R65, R86, R87, R68, R69,),
-        RATIONAL: (R65, R80, R88, R89, R90, R91, R92, R93, R94, R68,),
-        ODD: (R95,),
-        PRIME: (R96, R97, R98,),
-        ALGEBRAIC: (R99, R100, R94, R101, R68,),
-        COMPLEX: (R102, R103, R68,),
-        EXTENDED_REAL: (R104, R105,),
-        NEGATIVE_INFINITE: (R104, R105,),
-        EXTENDED_NONNEGATIVE: (R104, R105,),
-        EXTENDED_POSITIVE: (R105,),
-        FINITE: (R106, R107, R108, R68, R109, R69,),
+        REAL: (R61, R62, R63, R64, R65, R66, R67, R68, R69, R70, R71,),
+        IMAGINARY: (R61, R65, R67, R68, R72, R73, R69, R74, R71,),
+        POSITIVE: (R61, R75, R76, R62, R77, R66, R69, R70,),
+        NEGATIVE: (R61, R78, R76, R79, R62, R66, R69, R70,),
+        NONZERO: (R61, R62, R80, R19, R77, R70,),
+        INTEGER: (R62, R66, R81, R82, R83, R84, R85, R69, R70,),
+        ZERO: (R62, R86, R69, R70,),
+        EVEN: (R62, R66, R87, R88, R69, R70,),
+        RATIONAL: (R66, R81, R89, R90, R91, R92, R93, R94, R95, R69,),
+        ODD: (R96,),
+        PRIME: (R97, R98, R99,),
+        ALGEBRAIC: (R100, R101, R95, R102, R69,),
+        TRANSCENDENTAL: (R103, R70,),
+        POSITIVE_INFINITE: (R104,),
+        NEGATIVE_INFINITE: (R105, R106, R107,),
+        COMPLEX: (R108, R109, R69,),
+        EXTENDED_REAL: (R106, R110, R107,),
+        EXTENDED_NONNEGATIVE: (R106, R110, R107,),
+        EXTENDED_POSITIVE: (R107,),
+        FINITE: (R111, R112, R113, R69, R114, R70,),
     },
     acos: {
-        RATIONAL: (R110, R111,),
-        ALGEBRAIC: (R112, R113,),
-        POSITIVE: (R114,),
-        NONNEGATIVE: (R115,),
+        RATIONAL: (R115, R116,),
+        ALGEBRAIC: (R117, R118,),
+        POSITIVE: (R119,),
+        NONNEGATIVE: (R120,),
     },
     acot: {
-        RATIONAL: (R116,),
-        ALGEBRAIC: (R117,),
-        REAL: (R118,),
-        POSITIVE: (R119, R120, R121,),
-        NEGATIVE: (R120,),
+        RATIONAL: (R121,),
+        ALGEBRAIC: (R122,),
+        REAL: (R123,),
+        POSITIVE: (R124, R125, R126,),
+        NEGATIVE: (R125,),
     },
     asin: {
-        RATIONAL: (R122, R123,),
-        ALGEBRAIC: (R124, R125,),
-        POSITIVE: (R126, R127,),
+        RATIONAL: (R127, R128,),
+        ALGEBRAIC: (R129, R130,),
+        POSITIVE: (R131, R132,),
     },
     atan: {
-        RATIONAL: (R122, R123,),
-        ALGEBRAIC: (R124, R125,),
-        POSITIVE: (R128, R129,),
+        RATIONAL: (R127, R128,),
+        ALGEBRAIC: (R129, R130,),
+        POSITIVE: (R133, R134,),
     },
     cos: {
-        REAL: (R118,),
-        HERMITIAN: (R130,),
-        COMPLEX: (R131, R132,),
-        FINITE: (R131, R132,),
-        RATIONAL: (R122, R123,),
-        ALGEBRAIC: (R124, R125,),
+        REAL: (R123,),
+        HERMITIAN: (R135,),
+        COMPLEX: (R136, R137,),
+        FINITE: (R136, R137,),
+        RATIONAL: (R127, R128,),
+        ALGEBRAIC: (R129, R130,),
     },
     cot: {
-        RATIONAL: (R116,),
-        ALGEBRAIC: (R117,),
+        RATIONAL: (R121,),
+        ALGEBRAIC: (R122,),
     },
     exp: {
-        REAL: (R133, R134, R135, R136, R137,),
-        POSITIVE: (R133, R135, R138, R139,),
-        NEGATIVE: (R140, R141,),
-        ZERO: (R142, R143, R144, R134,),
-        EXTENDED_POSITIVE: (R144,),
-        EXTENDED_NONZERO: (R144,),
-        EXTENDED_REAL: (R141,),
-        IMAGINARY: (R141, R145, R146, R147, R148,),
-        NEGATIVE_INFINITE: (R141,),
-        EXTENDED_NEGATIVE: (R141,),
-        EXTENDED_NONNEGATIVE: (R141,),
-        POSITIVE_INFINITE: (R149, R150,),
-        HERMITIAN: (R130,),
-        COMPLEX: (R131, R132,),
-        FINITE: (R131, R134, R150,),
-        INTEGER: (R134, R151,),
-        ALGEBRAIC: (R151, R125,),
-        RATIONAL: (R151, R123,),
+        REAL: (R138, R139, R140, R141, R142,),
+        POSITIVE: (R138, R140, R143, R144,),
+        NEGATIVE: (R145, R146,),
+        ZERO: (R147, R148, R149, R139,),
+        EXTENDED_POSITIVE: (R149,),
+        EXTENDED_NONZERO: (R149,),
+        EXTENDED_REAL: (R146,),
+        IMAGINARY: (R146, R150, R151, R152, R153,),
+        NEGATIVE_INFINITE: (R146,),
+        EXTENDED_NEGATIVE: (R146,),
+        EXTENDED_NONNEGATIVE: (R146,),
+        POSITIVE_INFINITE: (R154, R155,),
+        HERMITIAN: (R135,),
+        COMPLEX: (R136, R137,),
+        FINITE: (R136, R139, R155,),
+        INTEGER: (R139, R156,),
+        ALGEBRAIC: (R156, R130,),
+        RATIONAL: (R156, R128,),
     },
     factorial: {
-        POSITIVE: (R152,),
+        POSITIVE: (R157,),
     },
     im: {
-        EVEN: (R153,),
-        REAL: (R154, R155, R156,),
-        COMPLEX: (R154, R155, R156,),
-        IMAGINARY: (R157,),
-        EXTENDED_REAL: (R156,),
-        FINITE: (R156,),
-        ZERO: (R156,),
+        EVEN: (R158,),
+        REAL: (R159, R160, R161,),
+        COMPLEX: (R159, R160, R161,),
+        IMAGINARY: (R162,),
+        EXTENDED_REAL: (R161,),
+        FINITE: (R161,),
+        ZERO: (R161,),
     },
     log: {
-        REAL: (R158, R159,),
-        POSITIVE: (R121, R160, R161,),
-        IMAGINARY: (R162,),
-        COMPLEX: (R163, R164, R165,),
-        FINITE: (R163, R164, R165,),
-        POSITIVE_INFINITE: (R150,),
-        NEGATIVE_INFINITE: (R166,),
-        RATIONAL: (R110, R111,),
-        ALGEBRAIC: (R112, R113,),
+        REAL: (R163, R164,),
+        POSITIVE: (R126, R165, R166,),
+        IMAGINARY: (R167,),
+        COMPLEX: (R168, R169, R170,),
+        FINITE: (R168, R169, R170,),
+        POSITIVE_INFINITE: (R155,),
+        NEGATIVE_INFINITE: (R171,),
+        RATIONAL: (R115, R116,),
+        ALGEBRAIC: (R117, R118,),
     },
     object: {
-        NONNEGATIVE: (R167,),
-        NONPOSITIVE: (R168,),
-        NONZERO: (R19, R169,),
-        ZERO: (R170,),
-        IRRATIONAL: (R171, R172, R173,),
-        ODD: (R174, R175,),
-        COMPOSITE: (R176, R177, R178, R179,),
-        TRANSCENDENTAL: (R180, R181, R182,),
-        HERMITIAN: (R183, R184,),
-        ANTIHERMITIAN: (R185, R186, R187,),
-        INFINITE: (R188, R189,),
-        POSITIVE_INFINITE: (R190, R191,),
-        NEGATIVE_INFINITE: (R192, R193,),
-        EXTENDED_POSITIVE: (R194, R195, R196,),
-        EXTENDED_NEGATIVE: (R197, R198, R199,),
-        EXTENDED_NONZERO: (R200, R201, R202, R203, R204,),
-        EXTENDED_NONNEGATIVE: (R205, R206, R207, R208,),
-        EXTENDED_NONPOSITIVE: (R209, R210, R211, R212,),
-        EXTENDED_REAL: (R213, R214, R215, R216, R217,),
+        NONNEGATIVE: (R172,),
+        NONPOSITIVE: (R173,),
+        NONZERO: (R19, R174,),
+        ZERO: (R175,),
+        IRRATIONAL: (R176, R177, R178,),
+        ODD: (R179, R180,),
+        COMPOSITE: (R181, R182, R183, R184,),
+        TRANSCENDENTAL: (R185, R186, R187,),
+        HERMITIAN: (R188, R189,),
+        ANTIHERMITIAN: (R190, R191, R192,),
+        INFINITE: (R193, R194,),
+        POSITIVE_INFINITE: (R195, R196,),
+        NEGATIVE_INFINITE: (R197, R198,),
+        EXTENDED_POSITIVE: (R199, R200, R201,),
+        EXTENDED_NEGATIVE: (R202, R203, R204,),
+        EXTENDED_NONZERO: (R205, R206, R207, R208, R209,),
+        EXTENDED_NONNEGATIVE: (R210, R211, R212, R213,),
+        EXTENDED_NONPOSITIVE: (R214, R215, R216, R217,),
+        EXTENDED_REAL: (R218, R219, R220, R221, R222,),
     },
     re: {
         EVEN: (R7, R8,),
-        REAL: (R154, R155,),
-        COMPLEX: (R154, R155,),
-        IMAGINARY: (R157,),
-        EXTENDED_REAL: (R218,),
+        REAL: (R159, R160,),
+        COMPLEX: (R159, R160,),
+        IMAGINARY: (R162,),
+        EXTENDED_REAL: (R223,),
     },
     sign: {
-        FINITE: (R219,),
+        FINITE: (R224,),
     },
     sin: {
-        REAL: (R118,),
-        HERMITIAN: (R130,),
-        COMPLEX: (R131, R132,),
-        FINITE: (R131, R132,),
-        RATIONAL: (R122, R123,),
-        ALGEBRAIC: (R124, R125,),
+        REAL: (R123,),
+        HERMITIAN: (R135,),
+        COMPLEX: (R136, R137,),
+        FINITE: (R136, R137,),
+        RATIONAL: (R127, R128,),
+        ALGEBRAIC: (R129, R130,),
     },
     tan: {
-        RATIONAL: (R122, R123,),
-        ALGEBRAIC: (R124, R125,),
+        RATIONAL: (R127, R128,),
+        ALGEBRAIC: (R129, R130,),
     },
 }

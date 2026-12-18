@@ -101,6 +101,8 @@ rules += [
     Rule(Q.finite(Product), All(Q.finite, xs)),
     Rule(~Q.finite(Product), Some(~Q.finite, xs, others=~Q.zero)),
     Rule(Q.extended_real(Product), All(Q.extended_real, xs)),
+    Rule(~Q.extended_real(Product),
+         Odd(Q.imaginary, xs, others=(Q.extended_real, ~Q.zero))),
     Rule(Q.extended_positive(Product),
          Even(Q.extended_negative, xs, others=Q.extended_positive),
          also=(Q.negative_infinite,)),
@@ -165,6 +167,10 @@ rules += [
     Rule(Q.algebraic(Power), Q.algebraic(x), Q.rational(y), ~Q.negative(y)),
     Rule(~Q.algebraic(Power), Q.complex(x), ~Q.algebraic(x), Q.integer(y),
          ~Q.zero(y), also=(Q.rational,)),
+    # Algebraic, or zoo for x = 0 and y < 0
+    Rule(~Q.transcendental(Power), Q.algebraic(x), Q.rational(y)),
+    Rule(~Q.positive_infinite(Power), Q.algebraic(x), Q.rational(y)),
+    Rule(~Q.negative_infinite(Power), Q.algebraic(x), Q.rational(y)),
     # The Gelfond-Schneider theorem
     Rule(~Q.algebraic(Power), Q.algebraic(x), ~Q.zero(x), Q.algebraic(y),
          ~Q.rational(y), Q.ne(x, 1)),
@@ -173,6 +179,8 @@ rules += [
     Rule(Q.complex(Power), Q.complex(x), Q.nonnegative(y)),
     Rule(Q.extended_nonnegative(Power), Q.extended_real(x), Q.even(y),
          Q.positive(y), also=(Q.extended_real, Q.negative_infinite)),
+    Rule(Q.extended_nonnegative(Power), Q.positive(x), Q.extended_real(y),
+         also=(Q.extended_real,)),
     Rule(Q.extended_positive(Power), Q.positive_infinite(x), Q.positive(y),
          also=(Q.extended_real, Q.negative_infinite, Q.extended_nonnegative)),
     Rule(Q.finite(Power), Q.finite(x), ~Q.zero(x), Q.finite(y)),
@@ -185,7 +193,7 @@ rules += [
     Rule(~Q.finite(Power), ~Q.commutative(x), ~Q.zero(y)),
     Rule(Q.zero(Power), Q.infinite(x), Q.extended_negative(y),
          also=(Q.finite, Q.nonzero, Q.positive, Q.negative, Q.real,
-               Q.integer, Q.even)),
+               Q.integer, Q.even, Q.transcendental)),
 ]
 
 ### The exponential function and logarithm
