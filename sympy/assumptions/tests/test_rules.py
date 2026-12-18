@@ -13,9 +13,10 @@ from sympy.assumptions.assume import Predicate
 from sympy.assumptions.facts import get_known_facts_keys
 from sympy.assumptions.rule_compiler import (Rule, matrix_rules_source,
     number_rules_source)
+from sympy.assumptions.number_rules_generated import ZERO
 from sympy.assumptions.rule_engine import Query
 from sympy.assumptions.relation.binrel import BinaryRelation
-from sympy.core import Add, Eq, Expr, Symbol, Wild, symbols
+from sympy.core import Add, Eq, Expr, I, Mul, Symbol, Wild, symbols
 from sympy.core.cache import clear_cache
 from sympy.functions.elementary.exponential import exp
 from sympy.matrices.expressions import MatrixSymbol, Trace
@@ -143,3 +144,13 @@ def test_sums_are_not_asked_for_their_legacy_finiteness():
     e = Add(*symbols('w:3', positive=True))
     assert _ask_recursive(Q.finite(e)) is True
     assert 'finite' not in e._assumptions
+
+
+def test_real_product_is_decided_before_asking_for_zero_factors():
+    x, y = symbols('x y', real=True)
+    query = Query(True)
+    assert query.prove(Q.real(x*y)) is True
+    assert not query.numbers.facts[x].tried & ZERO
+    v = symbols('v:3', real=True)
+    assert _ask_recursive(Q.real(Mul(I, *v)), Q.zero(v[0])) is True
+

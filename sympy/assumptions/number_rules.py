@@ -79,8 +79,6 @@ for p in (Q.integer, Q.rational, Q.algebraic, Q.real, Q.complex, Q.hermitian,
 rules += [
     Rule(Q.positive(Product), Even(Q.negative, xs, others=Q.positive)),
     Rule(Q.negative(Product), Odd(Q.negative, xs, others=Q.positive)),
-    Rule(Q.zero(Product), Some(Q.zero, xs), also=(Q.real,)),
-    Rule(~Q.zero(Product), All(~Q.zero, xs)),
     Rule(Q.nonzero(Product), All(Q.nonzero, xs)),
     Rule(~Q.nonzero(Product), One(~Q.nonzero, xs, others=Q.nonzero)),
     Rule(~Q.nonzero(Product), Some(~Q.commutative, xs)),
@@ -89,6 +87,9 @@ rules += [
          also=(Q.imaginary,)),
     Rule(Q.imaginary(Product), Odd(Q.imaginary, xs, others=(Q.real, ~Q.zero))),
     Rule(~Q.real(Product), Odd(Q.imaginary, xs, others=(Q.real, ~Q.zero))),
+    # Tried for Q.real after the rules above, which decide it more often.
+    Rule(Q.zero(Product), Some(Q.zero, xs), also=(Q.real,)),
+    Rule(~Q.zero(Product), All(~Q.zero, xs)),
 
     Rule(Q.integer(Product), All(Q.integer, xs)),
     Rule(Q.even(Product), Some(Q.even, xs, others=Q.integer)),
