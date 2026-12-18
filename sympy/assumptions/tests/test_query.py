@@ -4,25 +4,38 @@ from sympy.assumptions import (ask, AssumptionsContext, Q)
 from sympy.assumptions.assume import (assuming, global_assumptions, Predicate)
 from sympy.assumptions.ask import _ask_recursive
 from sympy.assumptions.cnf import CNF, Literal
+from sympy.assumptions.refine import refine
 from sympy.assumptions.facts import (single_fact_lookup,
     get_known_facts, generate_known_facts_dict, get_known_facts_keys)
 from sympy.assumptions.ask_generated import (get_all_known_facts,
     get_known_facts_dict)
+from sympy.concrete.summations import Sum
 from sympy.core.add import Add
+from sympy.core.expr import Expr
+from sympy.core.function import Function
 from sympy.core.mul import Mul
-from sympy.core.numbers import (I, Integer, Rational, oo, zoo, pi)
+from sympy.core.numbers import (E, Float, I, Integer, Rational, oo, zoo, pi)
 from sympy.core.singleton import S
 from sympy.core.power import Pow
+from sympy.core.relational import Eq
 from sympy.core.symbol import Str, symbols, Symbol
-from sympy.functions.combinatorial.factorials import factorial
-from sympy.functions.elementary.complexes import (Abs, im, re, sign)
+from sympy.functions.combinatorial.factorials import factorial, subfactorial
+from sympy.functions.elementary.complexes import (Abs, conjugate, im, re,
+    sign)
 from sympy.functions.elementary.exponential import (exp, log)
+from sympy.functions.elementary.hyperbolic import cosh, coth, sinh
+from sympy.functions.elementary.integers import ceiling, floor
 from sympy.functions.elementary.miscellaneous import sqrt
 from sympy.functions.elementary.trigonometric import (
     acos, acot, asin, atan, cos, cot, sin, tan)
+from sympy.functions.special.delta_functions import Heaviside
+from sympy.integrals.integrals import Integral
 from sympy.logic.boolalg import Equivalent, Implies, Xor, And, to_cnf
 from sympy.matrices import Matrix, SparseMatrix
+from sympy.matrices.expressions import Determinant, MatrixSymbol, Trace
+from sympy.polys.rootoftools import CRootOf
 from sympy.testing.pytest import XFAIL, slow, raises,  _both_exp_pow
+from sympy.vector import CoordSys3D
 import math
 
 
@@ -104,7 +117,7 @@ def test_float_1():
     assert _ask_recursive(Q.odd(z)) is None
     assert _ask_recursive(Q.finite(z)) is True
     assert _ask_recursive(Q.prime(z)) is None
-    assert _ask_recursive(Q.composite(z)) is None
+    assert _ask_recursive(Q.composite(z)) is False
     assert _ask_recursive(Q.hermitian(z)) is True
     assert _ask_recursive(Q.antihermitian(z)) is False
     assert _ask_recursive(Q.transcendental(z)) is None
@@ -1106,7 +1119,7 @@ def test_bounded():
     assert _ask_recursive(Q.finite(a), Q.finite(z)) is None
     assert _ask_recursive(Q.finite(a), ~Q.finite(z)) is None
     assert _ask_recursive(Q.finite(a), ~Q.finite(z) & Q.extended_nonzero(x)
-        & Q.extended_nonzero(y) & Q.extended_nonzero(z)) is None
+        & Q.extended_nonzero(y) & Q.extended_nonzero(z)) is False
     assert _ask_recursive(Q.finite(a), Q.extended_nonzero(x) & ~Q.finite(y)
         & Q.extended_nonzero(y) & ~Q.finite(z)
         & Q.extended_nonzero(z)) is False
@@ -1140,7 +1153,8 @@ def test_bounded():
     # exponential functions
     assert _ask_recursive(Q.finite(log(x))) is None
     assert _ask_recursive(Q.finite(log(x)), Q.finite(x)) is None
-    assert _ask_recursive(Q.finite(log(x)), ~Q.zero(x)) is True
+    assert _ask_recursive(Q.finite(log(x)), ~Q.zero(x)) is None
+    assert _ask_recursive(Q.finite(log(x)), ~Q.zero(x) & Q.finite(x)) is True
     assert _ask_recursive(Q.finite(log(x)), Q.infinite(x)) is False
     assert _ask_recursive(Q.finite(log(x)), Q.zero(x)) is False
     assert _ask_recursive(Q.finite(exp(x))) is None
@@ -1148,24 +1162,24 @@ def test_bounded():
     assert _ask_recursive(Q.finite(exp(2))) is True
 
     # trigonometric functions
-    assert _ask_recursive(Q.finite(sin(x))) is True
-    assert _ask_recursive(Q.finite(sin(x)), ~Q.finite(x)) is True
-    assert _ask_recursive(Q.finite(cos(x))) is True
-    assert _ask_recursive(Q.finite(cos(x)), ~Q.finite(x)) is True
-    assert _ask_recursive(Q.finite(2*sin(x))) is True
-    assert _ask_recursive(Q.finite(sin(x)**2)) is True
-    assert _ask_recursive(Q.finite(cos(x)**2)) is True
-    assert _ask_recursive(Q.finite(cos(x) + sin(x))) is True
-
-@XFAIL
-def test_unbounded_xfail():
-    # TODO: Rewrite the logic for the zero and nonzero recursive
-    # handlers in handlers/order.py so that these tests pass.
-    assert _ask_recursive(Q.zero(1/y), Q.finite(y) & ~Q.zero(y)) is False
-    # This is no longer handled as a side effect of the fix for issue #28129.
-    assert _ask_recursive(Q.infinite(x / y), Q.infinite(x) & Q.finite(y) & ~Q.zero(y)) is True
+    assert _ask_recursive(Q.finite(sin(x))) is None
+    assert _ask_recursive(Q.finite(sin(x)), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(sin(x)), ~Q.finite(x)) is None
+    assert _ask_recursive(Q.finite(cos(x))) is None
+    assert _ask_recursive(Q.finite(cos(x)), Q.real(x)) is True
+    assert _ask_recursive(Q.finite(cos(x)), ~Q.finite(x)) is None
+    assert _ask_recursive(Q.finite(2*sin(x)), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(sin(x)**2), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(cos(x)**2), Q.finite(x)) is True
+    assert _ask_recursive(Q.finite(cos(x) + sin(x))) is None
+    assert _ask_recursive(Q.finite(cos(x) + sin(x)), Q.finite(x)) is True
+    # sin(-pi)**(-pi) is zoo
+    assert _ask_recursive(Q.finite(sin(x)**x)) is None
+    assert _ask_recursive(Q.finite(cos(x)**x)) is None
 
 def test_unbounded():
+    assert _ask_recursive(Q.zero(1/y), Q.finite(y) & ~Q.zero(y)) is False
+    assert _ask_recursive(Q.infinite(x / y), Q.infinite(x) & Q.finite(y) & ~Q.zero(y)) is True
     assert _ask_recursive(Q.infinite(I * oo)) is True
     assert _ask_recursive(Q.infinite(1 + I*oo)) is True
     assert _ask_recursive(Q.infinite(3 * (I * oo))) is True
@@ -1208,13 +1222,6 @@ def test_issue_27447():
 def test_issue_27662_xfail():
     assert ask(Q.finite(x*y), ~Q.finite(x)
         & Q.zero(y)) is None
-
-
-@XFAIL
-def test_bounded_xfail():
-    """We need to support relations in ask for this to work"""
-    assert _ask_recursive(Q.finite(sin(x)**x)) is True
-    assert _ask_recursive(Q.finite(cos(x)**x)) is True
 
 
 def test_commutative():
@@ -1298,22 +1305,27 @@ def test_complex():
     assert _ask_recursive(Q.complex(2**x), Q.integer(x)) is True
     assert _ask_recursive(Q.complex(2**x), Q.even(x)) is True
     assert _ask_recursive(Q.complex(2**x), Q.odd(x)) is True
-    assert _ask_recursive(Q.complex(x**y), Q.complex(x) & Q.complex(y)) is True
+    assert _ask_recursive(Q.complex(x**y), Q.complex(x) & Q.complex(y)) is None
+    assert _ask_recursive(Q.complex(x**y), Q.complex(x) & Q.nonzero(x) & Q.complex(y)) is True
 
     # trigonometric expressions
-    assert _ask_recursive(Q.complex(sin(x))) is True
-    assert _ask_recursive(Q.complex(sin(2*x + 1))) is True
-    assert _ask_recursive(Q.complex(cos(x))) is True
-    assert _ask_recursive(Q.complex(cos(2*x + 1))) is True
+    assert _ask_recursive(Q.complex(sin(x))) is None
+    assert _ask_recursive(Q.complex(sin(x)), Q.complex(x)) is True
+    assert _ask_recursive(Q.complex(sin(2*x + 1)), Q.finite(x)) is True
+    assert _ask_recursive(Q.complex(cos(x))) is None
+    assert _ask_recursive(Q.complex(cos(2*x + 1)), Q.real(x)) is True
 
     # exponential
-    assert _ask_recursive(Q.complex(exp(x))) is True
-    assert _ask_recursive(Q.complex(exp(x))) is True
+    assert _ask_recursive(Q.complex(exp(x))) is None
+    assert _ask_recursive(Q.complex(exp(x)), Q.complex(x)) is True
 
     # Q.complexes
-    assert _ask_recursive(Q.complex(Abs(x))) is True
-    assert _ask_recursive(Q.complex(re(x))) is True
-    assert _ask_recursive(Q.complex(im(x))) is True
+    assert _ask_recursive(Q.complex(Abs(x))) is None
+    assert _ask_recursive(Q.complex(Abs(x)), Q.complex(x)) is True
+    assert _ask_recursive(Q.complex(re(x))) is None
+    assert _ask_recursive(Q.complex(re(x)), Q.finite(x)) is True
+    assert _ask_recursive(Q.complex(im(x))) is None
+    assert _ask_recursive(Q.complex(im(x)), Q.complex(x)) is True
 
 
 def test_even_query():
@@ -1529,9 +1541,10 @@ def test_hermitian():
 
     assert _ask_recursive(Q.hermitian(I*x), Q.antihermitian(x)) is True
     assert _ask_recursive(Q.hermitian(I*x), Q.complex(x)) is None
-    assert _ask_recursive(Q.hermitian(I*x), Q.hermitian(x)) is False
+    assert _ask_recursive(Q.hermitian(I*x), Q.hermitian(x)) is None
     assert _ask_recursive(Q.hermitian(I*x), Q.imaginary(x)) is True
-    assert _ask_recursive(Q.hermitian(I*x), Q.real(x)) is False
+    assert _ask_recursive(Q.hermitian(I*x), Q.real(x)) is None
+    assert _ask_recursive(Q.hermitian(I*x), Q.nonzero(x)) is False
     assert _ask_recursive(Q.hermitian(x*y), Q.hermitian(x) & Q.real(y)) is True
 
     assert _ask_recursive(
@@ -1544,7 +1557,7 @@ def test_hermitian():
         Q.imaginary(x) & Q.imaginary(y) & Q.imaginary(z)) is None
 
     assert _ask_recursive(Q.antihermitian(x)) is None
-    assert _ask_recursive(Q.antihermitian(x), Q.real(x)) is False
+    assert _ask_recursive(Q.antihermitian(x), Q.real(x)) is None
     assert _ask_recursive(Q.antihermitian(x), Q.prime(x)) is False
 
     assert _ask_recursive(Q.antihermitian(x + 1), Q.antihermitian(x)) is False
@@ -1556,7 +1569,7 @@ def test_hermitian():
     assert _ask_recursive(Q.antihermitian(x + I), Q.complex(x)) is None
     assert _ask_recursive(Q.antihermitian(x + I), Q.hermitian(x)) is None
     assert _ask_recursive(Q.antihermitian(x + I), Q.imaginary(x)) is True
-    assert _ask_recursive(Q.antihermitian(x + I), Q.real(x)) is False
+    assert _ask_recursive(Q.antihermitian(x + I), Q.real(x)) is None
     assert _ask_recursive(Q.antihermitian(x), Q.zero(x)) is True
 
     assert _ask_recursive(
@@ -1569,7 +1582,7 @@ def test_hermitian():
     assert _ask_recursive(
         Q.antihermitian(x + y), Q.antihermitian(x) & Q.imaginary(y)) is True
     assert _ask_recursive(Q.antihermitian(x + y), Q.antihermitian(x) & Q.real(y)
-        ) is False
+        ) is None
     assert _ask_recursive(Q.antihermitian(x + y), Q.hermitian(x) & Q.complex(y)) is None
     assert _ask_recursive(Q.antihermitian(x + y), Q.hermitian(x) & Q.hermitian(y)
         ) is None
@@ -1578,12 +1591,14 @@ def test_hermitian():
     assert _ask_recursive(Q.antihermitian(x + y), Q.hermitian(x) & Q.real(y)) is None
     assert _ask_recursive(Q.antihermitian(x + y), Q.imaginary(x) & Q.complex(y)) is None
     assert _ask_recursive(Q.antihermitian(x + y), Q.imaginary(x) & Q.imaginary(y)) is True
-    assert _ask_recursive(Q.antihermitian(x + y), Q.imaginary(x) & Q.real(y)) is False
+    assert _ask_recursive(Q.antihermitian(x + y), Q.imaginary(x) & Q.real(y)) is None
+    assert _ask_recursive(Q.antihermitian(x + y), Q.imaginary(x) & Q.nonzero(y)) is False
     assert _ask_recursive(Q.antihermitian(x + y), Q.real(x) & Q.complex(y)) is None
     assert _ask_recursive(Q.antihermitian(x + y), Q.real(x) & Q.real(y)) is None
 
     assert _ask_recursive(Q.antihermitian(I*x), Q.real(x)) is True
-    assert _ask_recursive(Q.antihermitian(I*x), Q.antihermitian(x)) is False
+    assert _ask_recursive(Q.antihermitian(I*x), Q.antihermitian(x)) is None
+    assert _ask_recursive(Q.antihermitian(I*x), Q.imaginary(x)) is False
     assert _ask_recursive(Q.antihermitian(I*x), Q.complex(x)) is None
     assert _ask_recursive(Q.antihermitian(x*y), Q.antihermitian(x) & Q.real(y)) is True
 
@@ -1592,7 +1607,7 @@ def test_hermitian():
     assert _ask_recursive(Q.antihermitian(x + y + z),
         Q.real(x) & Q.real(y) & Q.imaginary(z)) is None
     assert _ask_recursive(Q.antihermitian(x + y + z),
-        Q.real(x) & Q.imaginary(y) & Q.imaginary(z)) is False
+        Q.real(x) & Q.imaginary(y) & Q.imaginary(z)) is None
     assert _ask_recursive(Q.antihermitian(x + y + z),
         Q.imaginary(x) & Q.imaginary(y) & Q.imaginary(z)) is True
 
@@ -1605,23 +1620,24 @@ def test_imaginary():
 
     assert _ask_recursive(Q.imaginary(x + 1), Q.real(x)) is False
     assert _ask_recursive(Q.imaginary(x + 1), Q.imaginary(x)) is False
-    assert _ask_recursive(Q.imaginary(x + I), Q.real(x)) is False
-    assert _ask_recursive(Q.imaginary(x + I), Q.imaginary(x)) is True
-    assert _ask_recursive(Q.imaginary(x + y), Q.imaginary(x) & Q.imaginary(y)) is True
+    assert _ask_recursive(Q.imaginary(x + I), Q.real(x)) is None
+    assert _ask_recursive(Q.imaginary(x + I), Q.imaginary(x)) is None
+    assert _ask_recursive(Q.imaginary(x + y), Q.imaginary(x) & Q.imaginary(y)) is None
     assert _ask_recursive(Q.imaginary(x + y), Q.real(x) & Q.real(y)) is False
-    assert _ask_recursive(Q.imaginary(x + y), Q.imaginary(x) & Q.real(y)) is False
+    assert _ask_recursive(Q.imaginary(x + y), Q.imaginary(x) & Q.real(y)) is None
     assert _ask_recursive(Q.imaginary(x + y), Q.complex(x) & Q.real(y)) is None
     assert _ask_recursive(
         Q.imaginary(x + y + z), Q.real(x) & Q.real(y) & Q.real(z)) is False
     assert _ask_recursive(Q.imaginary(x + y + z),
         Q.real(x) & Q.real(y) & Q.imaginary(z)) is None
     assert _ask_recursive(Q.imaginary(x + y + z),
-        Q.real(x) & Q.imaginary(y) & Q.imaginary(z)) is False
+        Q.real(x) & Q.imaginary(y) & Q.imaginary(z)) is None
 
-    assert _ask_recursive(Q.imaginary(I*x), Q.real(x)) is True
+    assert _ask_recursive(Q.imaginary(I*x), Q.real(x)) is None
+    assert _ask_recursive(Q.imaginary(I*x), Q.nonzero(x)) is True
     assert _ask_recursive(Q.imaginary(I*x), Q.imaginary(x)) is False
     assert _ask_recursive(Q.imaginary(I*x), Q.complex(x)) is None
-    assert _ask_recursive(Q.imaginary(x*y), Q.imaginary(x) & Q.real(y)) is True
+    assert _ask_recursive(Q.imaginary(x*y), Q.imaginary(x) & Q.real(y)) is None
     assert _ask_recursive(Q.imaginary(x*y), Q.real(x) & Q.real(y)) is False
 
     assert _ask_recursive(Q.imaginary(I**x), Q.negative(x)) is None
@@ -1629,7 +1645,7 @@ def test_imaginary():
     assert _ask_recursive(Q.imaginary(I**x), Q.even(x)) is False
     assert _ask_recursive(Q.imaginary(I**x), Q.odd(x)) is True
     assert _ask_recursive(Q.imaginary(I**x), Q.imaginary(x)) is False
-    assert _ask_recursive(Q.imaginary((2*I)**x), Q.imaginary(x)) is False
+    assert _ask_recursive(Q.imaginary((2*I)**x), Q.imaginary(x)) is None
     assert _ask_recursive(Q.imaginary(x**0), Q.imaginary(x)) is False
     assert _ask_recursive(Q.imaginary(x**y), Q.imaginary(x) & Q.imaginary(y)) is None
     assert _ask_recursive(Q.imaginary(x**y), Q.imaginary(x) & Q.real(y)) is None
@@ -1646,7 +1662,7 @@ def test_imaginary():
     assert _ask_recursive(Q.imaginary(x**y), Q.negative(x) & Q.real(y)) is None
     assert _ask_recursive(Q.imaginary(x**y), Q.negative(x) & Q.real(y) & ~Q.rational(y)) is False
     assert _ask_recursive(Q.imaginary(x**y), Q.integer(x) & Q.imaginary(y)) is None
-    assert _ask_recursive(Q.imaginary(x**y), Q.negative(x) & Q.rational(y) & Q.integer(2*y)) is True
+    assert _ask_recursive(Q.imaginary(x**y), Q.negative(x) & Q.rational(y) & Q.integer(2*y)) is None
     assert _ask_recursive(Q.imaginary(x**y), Q.negative(x) & Q.rational(y) & ~Q.integer(2*y)) is False
     assert _ask_recursive(Q.imaginary(x**y), Q.negative(x) & Q.rational(y)) is None
     assert _ask_recursive(Q.imaginary(x**y), Q.real(x) & Q.rational(y) & ~Q.integer(2*y)) is False
@@ -1690,7 +1706,8 @@ def test_integer():
     assert _ask_recursive(Q.integer(2*x), Q.prime(x)) is True
     assert _ask_recursive(Q.integer(2*x), Q.rational(x)) is None
     assert _ask_recursive(Q.integer(2*x), Q.real(x)) is None
-    assert _ask_recursive(Q.integer(sqrt(2)*x), Q.integer(x)) is False
+    assert _ask_recursive(Q.integer(sqrt(2)*x), Q.integer(x)) is None
+    assert _ask_recursive(Q.integer(sqrt(2)*x), Q.integer(x) & ~Q.zero(x)) is False
     assert _ask_recursive(Q.integer(sqrt(2)*x), Q.irrational(x)) is None
 
     assert _ask_recursive(Q.integer(x/2), Q.odd(x)) is False
@@ -1784,7 +1801,7 @@ def test_nonzero():
     # https://github.com/sympy/sympy/pull/29225
     assert _ask_recursive(Q.nonzero(Pow(x, y), Q.nonzero(x))) is None
     assert _ask_recursive(Q.nonzero(Pow(x, y)), Q.positive(x) & Q.real(y)) is True
-    assert _ask_recursive(Q.nonzero(Pow(5, 2*I*n*pi)), Q.integer(n)) is False
+    assert _ask_recursive(Q.nonzero(Pow(5, 2*I*n*pi)), Q.integer(n)) is None
     assert _ask_recursive(Q.nonzero(Pow(0, x)), Q.positive(x)) is False
     assert _ask_recursive(Q.nonzero(Pow(5, I*n), Q.integer(n))) is None
     assert _ask_recursive(Q.nonzero(Pow(-1, x)), Q.real(x)) is None
@@ -1941,9 +1958,9 @@ def test_prime():
     assert _ask_recursive(Q.prime(2**x), Q.integer(x)) is None
     assert _ask_recursive(Q.prime(p**x), Q.prime(p) & Q.integer(x)) is None
 
-    # Ideally, these should return True since the base is prime and the exponent is one,
-    # but currently, they return None.
-    assert _ask_recursive(Q.prime(x**y), Q.prime(x) & Q.eq(y,1)) is None
+    assert _ask_recursive(Q.prime(x**y), Q.prime(x) & Q.eq(y,1)) is True
+    # Ideally, this should return True since the base is prime and the exponent is one,
+    # but currently, it returns None.
     assert _ask_recursive(Q.prime(x**y), Q.prime(x) & Q.integer(y) & Q.gt(y,0) & Q.lt(y,2)) is None
 
     assert _ask_recursive(Q.prime(Pow(x,1, evaluate=False)), Q.prime(x)) is True
@@ -1998,7 +2015,7 @@ def test_positive():
     assert _ask_recursive(Q.positive(x**2), Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y), Q.even(y) & Q.real(x)) is None
     assert _ask_recursive(Q.positive(x**y),Q.zero(x)) is None
-    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is None
+    assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.negative(y)) is False
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.even(y)) is None
 
     # logarithm
@@ -2121,6 +2138,10 @@ def test_real_functions():
     assert _ask_recursive(Q.real(exp(2*pi*I, evaluate=False))) is True
     assert _ask_recursive(Q.real(exp(pi*I, evaluate=False))) is True
     assert _ask_recursive(Q.real(exp(pi*I/2, evaluate=False))) is False
+    assert _ask_recursive(Q.real(exp(1 + I))) is False
+    assert _ask_recursive(Q.nonzero(exp(1 + I))) is False
+    assert _ask_recursive(Q.nonzero(exp(3 + I*pi/3))) is False
+    assert _ask_recursive(Q.real(exp(1 + pi*I, evaluate=False))) is True
 
     # logarithm
     assert _ask_recursive(Q.real(log(I))) is False
@@ -2136,8 +2157,8 @@ def test_real_functions():
     assert _ask_recursive(Q.real(exp(x)**x), Q.complex(x)) is None
 
     # Q.complexes
-    assert _ask_recursive(Q.real(re(x))) is True
-    assert _ask_recursive(Q.real(im(x))) is True
+    assert _ask_recursive(Q.real(re(x))) is None
+    assert _ask_recursive(Q.real(im(x)), Q.complex(x)) is True
 
 
 def test_matrix():
@@ -2229,7 +2250,10 @@ def test_algebraic():
     assert _ask_recursive(Q.algebraic(Pow(1, x, evaluate=False))) is None
     assert _ask_recursive(Q.algebraic(x**(pi*I))) is None
     assert _ask_recursive(Q.algebraic(pi**n),Q.integer(n) & Q.positive(n)) is False
-    assert _ask_recursive(Q.algebraic(x**y),Q.algebraic(x) & Q.rational(y)) is True
+    assert _ask_recursive(Q.algebraic(x**y),Q.algebraic(x) & Q.rational(y)) is None
+    assert _ask_recursive(Q.algebraic(x**y), Q.algebraic(x) & Q.rational(y) & Q.positive(y)) is True
+    assert _ask_recursive(Q.algebraic((1 + I)**sqrt(2))) is False
+    assert _ask_recursive(Q.algebraic((1 + sqrt(2))**I)) is False
 
 
 
@@ -2410,20 +2434,16 @@ def test_issue_7246():
 
     assert _ask_recursive(Q.positive(acos(p)), Q.positive(p)) is None
     assert _ask_recursive(Q.positive(acos(Rational(1, 7)))) is True
-    assert _ask_recursive(Q.positive(acos(x)), Q.nonnegative(x + 1) & Q.nonpositive(x - 1)) is True
+    assert _ask_recursive(Q.positive(acos(x)), Q.nonnegative(x + 1) & Q.nonpositive(x - 1)) is None
+    assert _ask_recursive(Q.positive(acos(x)), Q.nonnegative(x + 1) & Q.negative(x - 1)) is True
     assert _ask_recursive(Q.positive(acos(x)), Q.nonnegative(x - 1)) is None
+    assert _ask_recursive(Q.positive(acos(x)), Q.zero(x)) is True
 
     assert _ask_recursive(Q.positive(acot(x)), Q.positive(x)) is True
-    assert _ask_recursive(Q.positive(acot(x)), Q.real(x)) is True
+    assert _ask_recursive(Q.positive(acot(x)), Q.real(x)) is None
+    assert _ask_recursive(Q.positive(acot(x)), Q.negative(x)) is False
     assert _ask_recursive(Q.positive(acot(x)), Q.imaginary(x)) is False
     assert _ask_recursive(Q.positive(acot(x))) is None
-
-
-@XFAIL
-def test_issue_7246_failing():
-    #Move this test to test_issue_7246 once
-    #the new assumptions module is improved.
-    assert _ask_recursive(Q.positive(acos(x)), Q.zero(x)) is True
 
 
 def test_check_old_assumption():
@@ -2605,11 +2625,11 @@ def test_radical_root_evalf_prec():
     from sympy.polys.polyroots import roots
     y = Symbol('y')
     r = roots(y**4 + y + 1, y, multiple=True)[0]
-    assert ask(Q.real(r)) is None
-    assert ask(Q.positive(r)) is None
-    assert ask(Q.negative(r)) is None
-    assert ask(Q.imaginary(r)) is None
-    assert ask(Q.nonzero(r)) is None
+    assert ask(Q.real(r)) is False
+    assert ask(Q.positive(r)) is False
+    assert ask(Q.negative(r)) is False
+    assert ask(Q.imaginary(r)) is False
+    assert ask(Q.nonzero(r)) is False
 
     r_pos = roots(y**4 - y - 1, y, multiple=True)[3]
     assert ask(Q.real(r_pos)) is True
@@ -2622,6 +2642,23 @@ def test_radical_root_evalf_prec():
     assert ask(Q.negative(r_neg)) is True
 
 
+def test_alternatives_about_one_expression():
+    assert _ask_recursive(Q.integer(x), Q.even(x) | Q.odd(x)) is True
+    assert _ask_recursive(Q.nonzero(x), Q.negative(x) | Q.positive(x)) is True
+    assert _ask_recursive(Q.zero(x), Q.negative(x) | Q.positive(x)) is False
+    assert _ask_recursive(Q.zero(x), Q.nonnegative(x) & Q.nonpositive(x)) is True
+    assert _ask_recursive(Q.negative(x), Q.real(x) >> Q.positive(x)) is False
+    assert _ask_recursive(Q.negative(x), Equivalent(Q.real(x), Q.positive(x))) is False
+    assert _ask_recursive(Q.negative(x), Xor(Q.real(x), Q.negative(x))) is False
+    assert _ask_recursive(Q.negative(x) & Q.integer(x),
+        assumptions=Q.real(x) >> Q.positive(x)) is False
+    assert _ask_recursive(Q.real(x) | Q.integer(x), Q.real(x) | Q.integer(x)) is True
+    assert _ask_recursive(Q.zero(exp(x)), Q.real(x) | Q.imaginary(x)) is False
+    assert _ask_recursive(Q.zero(exp(x)), Q.positive(x) | Q.negative(x)) is False
+    assert _ask_recursive(Q.real(x), Q.real(x) | Q.imaginary(x)) is None
+    assert _ask_recursive(Q.positive(x), Q.positive(x) | Q.positive(y)) is None
+
+
 # https://github.com/sympy/sympy/pull/30175
 @XFAIL
 def test_queries_require_satask():
@@ -2629,17 +2666,350 @@ def test_queries_require_satask():
     Queries that `ask` only answers through `satask`. `_ask_recursive`
     returns None for every assertion below.
     """
-    assert _ask_recursive(Q.integer(x), Q.even(x) | Q.odd(x)) is True
-    assert _ask_recursive(Q.nonzero(x), Q.negative(x) | Q.positive(x)) is True
-    assert _ask_recursive(Q.zero(x), Q.negative(x) | Q.positive(x)) is False
-    assert _ask_recursive(Q.zero(x), Q.nonnegative(x) & Q.nonpositive(x)) is True
     assert _ask_recursive(Q.zero(x) | Q.zero(y), Q.zero(x*y)) is True
-    assert _ask_recursive(Q.negative(x), Q.real(x) >> Q.positive(x)) is False
-    assert _ask_recursive(Q.negative(x), Equivalent(Q.real(x), Q.positive(x))) is False
-    assert _ask_recursive(Q.negative(x), Xor(Q.real(x), Q.negative(x))) is False
-    assert _ask_recursive(Q.negative(x) & Q.integer(x),
-        assumptions=Q.real(x) >> Q.positive(x)) is False
-    assert _ask_recursive(Q.real(x) | Q.integer(x), Q.real(x) | Q.integer(x)) is True
     assert _ask_recursive(Q.real(x) | ~Q.real(x)) is True
     assert _ask_recursive(Q.real(x) & ~Q.real(x)) is False
     assert _ask_recursive(Q.positive(x**y), Q.zero(x) & Q.positive(y)) is False
+
+
+def test_infinite_arguments():
+    u = Symbol('u', infinite=True)
+    assert _ask_recursive(Q.positive(Abs(x)), Q.positive_infinite(x)) is False
+    assert _ask_recursive(Q.nonzero(Abs(x)), Q.infinite(x)) is False
+    assert _ask_recursive(Q.positive(Abs(oo, evaluate=False))) is False
+    assert _ask_recursive(Q.positive(Abs(x)), ~Q.zero(x)) is None
+    assert _ask_recursive(Q.positive(Abs(x)), ~Q.zero(x) & Q.finite(x)) is True
+    assert _ask_recursive(Q.transcendental(log(x)), Q.zero(x)) is False
+    assert _ask_recursive(Q.extended_real(log(x)), Q.positive_infinite(x)) is True
+    assert _ask_recursive(Q.extended_real(log(x)), Q.infinite(x)) is None
+    assert _ask_recursive(Q.positive(atan(x)), Q.positive_infinite(x)) is True
+    assert _ask_recursive(Q.positive(atan(x)), Q.negative_infinite(x)) is False
+    for e in (2**re(x), 2**Abs(x)):
+        assert _ask_recursive(Q.nonnegative(e), Q.positive_infinite(x)) is None
+    for e in (exp(re(x)), exp(Abs(x))):
+        assert _ask_recursive(Q.nonzero(e), Q.infinite(x)) is None
+    for e in (1/u, u**-2, Pow(oo, -1, evaluate=False),
+              Pow(2, -oo, evaluate=False), Pow(S.Half, oo, evaluate=False)):
+        assert _ask_recursive(Q.zero(e)) is True
+    assert _ask_recursive(Q.nonzero(x**y), Q.nonzero(x) & Q.real(x**y)) is None
+    assert _ask_recursive(Q.rational(x**y), Q.infinite(x) & Q.zero(y)) is True
+    for b in (oo, -oo, zoo):
+        assert _ask_recursive(Q.rational(Pow(b, 0, evaluate=False))) is True
+    assert _ask_recursive(Q.zero(exp(x))) is None
+    assert _ask_recursive(Q.zero(exp(x)), Q.negative_infinite(x)) is True
+    for f in (exp, sin, cos, re, im, Abs):
+        assert _ask_recursive(Q.complex(f(x))) is None
+        assert _ask_recursive(Q.complex(f(x)), Q.complex(x)) is True
+    assert _ask_recursive(Q.real(Abs(x))) is None
+    assert _ask_recursive(Q.complex(log(x))) is None
+    assert _ask_recursive(Q.complex(log(x)), Q.nonzero(x)) is True
+
+
+def test_noncommutative_arguments():
+    d = Symbol('d', commutative=False)
+    assert _ask_recursive(Q.commutative(sin(d))) is False
+    assert _ask_recursive(Q.commutative(cos(d))) is False
+    assert _ask_recursive(Q.commutative(sin(d)*cos(d))) is False
+    assert _ask_recursive(Q.finite(1/d)) is False
+    assert _ask_recursive(Q.finite(d**-2)) is False
+    assert _ask_recursive(Q.finite(1/x), ~Q.commutative(x)) is False
+    assert _ask_recursive(Q.finite(sign(d))) is None
+
+
+def test_noncommutative_products():
+    class Operator(Expr):
+        is_commutative = False
+
+    a, b = Operator(x), Operator(y)
+    d, e = symbols('d e', commutative=False)
+    assert _ask_recursive(Q.commutative(a)) is False
+    assert _ask_recursive(Q.commutative(a*b)) is False
+    for product in (a*b, 2*a*b, d*e, x*d*e, a*d):
+        assert _ask_recursive(Q.nonzero(product)) is False
+
+
+def test_odd_and_composite_ask_first_whether_it_is_an_integer():
+    for expr in (Integral(x, (x, -1, 1)), Sum(1/x, (x, 1, oo))):
+        assert _ask_recursive(Q.integer(expr)) is None
+        assert _ask_recursive(Q.odd(expr)) is None
+    assert _ask_recursive(Q.composite(Integral(x, (x, -1, 1)))) is None
+
+
+def test_zero_factors_and_imaginary_exponents():
+    assert _ask_recursive(Q.integer(Mul(0, pi, evaluate=False))) is True
+    assert _ask_recursive(Q.integer(Mul(sqrt(2), 0, evaluate=False))) is True
+    assert _ask_recursive(Q.integer(x*y), Q.irrational(x) & Q.integer(y)) is None
+    assert _ask_recursive(Q.real(exp(I*x)), Q.zero(x)) is True
+    assert _ask_recursive(Q.positive(exp(I*x) + 1), Q.zero(x)) is True
+    assert _ask_recursive(Q.real(exp(I*x)), Q.integer(x)) is None
+    assert _ask_recursive(Q.real(exp(I*x)**2), Q.even(x)) is None
+    one = Pow(1, I, evaluate=False)
+    assert _ask_recursive(Q.real(one)) is True
+    assert _ask_recursive(Q.nonzero(one)) is True
+    assert _ask_recursive(Q.hermitian(one)) is True
+    assert _ask_recursive(Q.real((-E)**(I*pi))) is True
+    assert _ask_recursive(Q.nonzero((-E)**(I*pi))) is True
+    assert _ask_recursive(Q.imaginary((-E)**(I*pi/2))) is True
+    assert _ask_recursive(Q.real(Pow(2, I*pi/log(2), evaluate=False))) is True
+    assert _ask_recursive(Q.real(I**I)) is True
+    assert _ask_recursive(Q.real(x**I), Q.real(x)) is None
+
+
+def test_terms_which_can_cancel_or_vanish():
+    r = Symbol('r', real=True)
+    assert _ask_recursive(Q.extended_real((x + I)**-2), Q.imaginary(x)) is None
+    assert _ask_recursive(Q.extended_real((x + y)**-2),
+                          Q.imaginary(x) & Q.imaginary(y)) is None
+    assert _ask_recursive(Q.imaginary(x + y), Q.imaginary(x) & Q.positive(y)) is False
+    assert _ask_recursive(Q.zero(x + I), Q.real(x)) is False
+    assert _ask_recursive(Q.zero(r + I)) is False
+    assert _ask_recursive(Q.antihermitian(r)) is None
+    assert _ask_recursive(Q.antihermitian(x), Q.positive(x)) is False
+    assert _ask_recursive(Q.hermitian(x*y), Q.zero(x) & Q.antihermitian(y)) is True
+    assert _ask_recursive(Q.antihermitian(x*y), Q.zero(x) & Q.real(y)) is True
+    assert _ask_recursive(Q.antihermitian(x**2), Q.antihermitian(x)) is None
+    assert _ask_recursive(Q.antihermitian(x**3), Q.antihermitian(x)) is True
+    assert _ask_recursive(Q.hermitian(x**-1), Q.real(x)) is None
+    assert _ask_recursive(Q.hermitian(x**-1), Q.nonzero(x)) is True
+
+
+def test_powers_and_inverse_functions():
+    u = Symbol('u', nonnegative=True)
+    r = Symbol('r', real=True)
+    assert _ask_recursive(Q.imaginary(sqrt(x)), Q.nonnegative(x)) is False
+    assert _ask_recursive(Q.imaginary(sqrt(x**2)), Q.real(x)) is False
+    assert _ask_recursive(Q.imaginary(sqrt(u))) is False
+    assert _ask_recursive(Q.positive_infinite(floor(r))) is False
+    assert _ask_recursive(Q.negative_infinite(ceiling(r))) is False
+    c = CRootOf(x**3 - 2, 1)
+    for pred in (Q.extended_positive, Q.extended_negative,
+                 Q.extended_nonzero, Q.extended_nonpositive):
+        assert _ask_recursive(pred(c)) is False
+    assert _ask_recursive(Q.extended_real(acot(x)), Q.real(x)) is True
+    A = MatrixSymbol('A', 2, 2)
+    for e in (Trace(A), Determinant(A), A[0, 0]):
+        assert _ask_recursive(Q.extended_real(e), Q.positive_definite(A)) is True
+    assert _ask_recursive(Q.positive_infinite(Trace(A)), Q.integer_elements(A)) is False
+    assert _ask_recursive(Q.negative_infinite(Determinant(A)), Q.complex_elements(A)) is False
+    assert _ask_recursive(Q.positive_infinite(A[0, 0]), Q.real_elements(A)) is False
+    assert _ask_recursive(Q.extended_real(x**x), Q.integer(x)) is True
+    assert _ask_recursive(Q.complex(x**x), Q.integer(x)) is True
+    assert _ask_recursive(Q.positive(acot(-1, evaluate=False))) is False
+    assert _ask_recursive(Q.positive(acot(x)), Q.nonnegative(x)) is True
+    assert _ask_recursive(Q.positive(acos(1, evaluate=False))) is not True
+    assert _ask_recursive(Q.positive(acos(x)), Q.eq(x, 1)) is not True
+    assert _ask_recursive(Q.nonnegative(acos(x)),
+                          Q.nonnegative(x + 1) & Q.nonpositive(x - 1)) is True
+    assert _ask_recursive(Q.composite(x),
+        Q.integer(x) & Q.positive(x) & ~Q.prime(x) & Q.eq(x, 1)) is False
+    for e in (Add(2, -1, evaluate=False), Mul(-1, -1, evaluate=False),
+              Pow(-1, 2, evaluate=False)):
+        assert _ask_recursive(Q.composite(e)) is False
+
+
+def test_answers_which_hold_for_infinite_arguments():
+    for pred in (Q.imaginary, Q.negative, Q.extended_negative, Q.negative_infinite):
+        assert _ask_recursive(pred(Abs(x))) is False
+        assert _ask_recursive(pred(Abs(x) + 1)) is False
+        assert _ask_recursive(pred(exp(x)), Q.extended_real(x)) is False
+    assert _ask_recursive(Q.extended_positive(Abs(x) + 1)) is True
+    assert _ask_recursive(Q.extended_nonzero(Abs(x) + 1)) is True
+    assert _ask_recursive(
+        Q.zero(exp(x)), Q.extended_real(x) & ~Q.negative_infinite(x)) is False
+    assert _ask_recursive(Q.zero(im(x)), Q.extended_real(x)) is True
+    assert _ask_recursive(Q.imaginary(re(x))) is False
+    assert _ask_recursive(Q.negative_infinite(log(x))) is False
+    assert _ask_recursive(Q.complex(exp(x))) is None
+
+
+def test_positive_powers_of_infinite_numbers():
+    for e in (Abs(x)**2, re(x*conjugate(x)), x**2, x**y):
+        for pred in (Q.positive, Q.negative, Q.zero, Q.nonzero, Q.real,
+                     Q.imaginary, Q.complex, Q.integer, Q.rational, Q.even):
+            assert _ask_recursive(pred(e), Q.infinite(x) & Q.positive(y)) is False
+            assert ask(pred(e), Q.positive_infinite(x) & Q.positive(y)) is False
+    d = Symbol('d', commutative=False)
+    assert _ask_recursive(Q.nonzero(d**2)) is False
+    assert _ask_recursive(Q.extended_nonnegative(Abs(x)**3), Q.infinite(x)) is True
+
+
+def test_zero_factor():
+    d = Symbol('d', commutative=False)
+    assert _ask_recursive(Q.zero(x*d), Q.zero(x)) is True
+    assert refine(Eq(x*d, 0, evaluate=False), Q.zero(x)) is S.true
+    u = exp(x)
+    for e in (2*u, Mul(u, exp(u), evaluate=False), Mul(exp(u), u, evaluate=False)):
+        assert _ask_recursive(Q.zero(e), Q.negative_infinite(x)) is True
+        assert _ask_recursive(Q.hermitian(e), Q.negative_infinite(x)) is True
+        assert _ask_recursive(Q.antihermitian(e), Q.negative_infinite(x)) is True
+
+
+def test_subclasses_of_symbol():
+    class Operator(Symbol):
+        def __new__(cls, name):
+            return Symbol.__new__(cls, name, commutative=False)
+
+    class Length(Symbol):
+        is_positive = True
+
+    a, b = Operator('a'), Operator('b')
+    assert _ask_recursive(Q.commutative(a)) is False
+    assert _ask_recursive(Q.finite(a)) is False
+    assert _ask_recursive(Q.nonzero(a*b)) is False
+    r = Length('r')
+    for pred in (Q.finite, Q.positive, Q.extended_positive, Q.hermitian):
+        assert _ask_recursive(pred(r)) is True
+    assert _ask_recursive(Q.infinite(r)) is False
+
+    class Unknown(Symbol):
+        @property
+        def is_prime(self):
+            raise NotImplementedError
+
+    u = Unknown('u')
+    assert _ask_recursive(Q.commutative(u)) is True
+    assert ask(Q.commutative(u)) is True
+    for pred in (Q.real, Q.finite, Q.positive, Q.integer, Q.even):
+        assert _ask_recursive(pred(u)) is None
+
+
+def test_numbers_with_an_infinity_are_not_evaluated():
+    assert _ask_recursive(Q.positive(factorial(oo, evaluate=False))) is None
+    assert _ask_recursive(Q.positive(exp(-oo, evaluate=False))) is None
+    assert _ask_recursive(Q.even(Abs(oo, evaluate=False))) is None
+    v = exp(Abs(oo, evaluate=False))
+    for pred in (Q.real, Q.hermitian, Q.nonzero, Q.nonnegative):
+        assert _ask_recursive(pred(v)) is None
+    assert _ask_recursive(Q.positive(pi - 3)) is True
+    k = Symbol('k')
+    for u in (Sum(2**-k, (k, 1, oo)), Integral(exp(-k), (k, 0, oo))):
+        assert _ask_recursive(Q.even(u)) is False
+        assert _ask_recursive(Q.positive(u)) is True
+        assert _ask_recursive(Q.nonzero(u)) is True
+
+
+def test_imaginary_times_real_factors():
+    v = symbols('v:12', real=True)
+    for u in (Mul(I, *v), Mul(2*I, pi, *v)):
+        assert _ask_recursive(Q.nonzero(u)) is False
+        assert ask(Q.nonzero(u)) is False
+        assert _ask_recursive(Q.real(u), Q.zero(v[0])) is True
+        assert ask(Q.real(u), Q.zero(v[0])) is True
+    assert _ask_recursive(Q.real(Mul(I, I, *v))) is True
+
+
+def test_arguments_known_by_their_legacy_assumptions():
+    s = Symbol('s', real=True)
+    f = Function('f', real=True)
+    for a in (floor(s), f(s)):
+        assert _ask_recursive(Q.complex(exp(a))) is True
+        assert _ask_recursive(Q.zero(exp(a))) is False
+        assert _ask_recursive(Q.finite(sin(a))) is True
+        assert _ask_recursive(Q.nonnegative(Abs(a))) is True
+        assert _ask_recursive(Q.real(re(a))) is True
+    # The legacy assumptions call these real, although they can be infinite.
+    e = Symbol('e', extended_real=True)
+    for a in (sinh(e), cosh(e), Heaviside(x, oo), factorial(oo, evaluate=False),
+              cot(0, evaluate=False), coth(0, evaluate=False)):
+        assert _ask_recursive(Q.finite(a)) is None
+        assert _ask_recursive(Q.infinite(a)) is None
+    for a in (sinh(e), cosh(e), Heaviside(x, oo)):
+        assert _ask_recursive(Q.finite(exp(a))) is None
+        assert _ask_recursive(Q.finite(Abs(a))) is None
+
+
+def test_zero_to_an_infinite_negative_power():
+    for base in (S.Zero, Float(0)):
+        p = Pow(base, -oo, evaluate=False)
+        for pred in (Q.finite, Q.nonzero, Q.negative, Q.positive, Q.real,
+                     Q.integer, Q.even):
+            assert _ask_recursive(pred(p)) is False
+            assert ask(pred(p)) is False
+    p = Pow(zoo, -oo, evaluate=False)
+    for pred in (Q.zero, Q.real, Q.integer, Q.even):
+        assert _ask_recursive(pred(p)) is True
+        assert ask(pred(p)) is True
+    for pred in (Q.nonzero, Q.negative, Q.positive):
+        assert _ask_recursive(pred(p)) is False
+        assert ask(pred(p)) is False
+
+
+def test_zero_to_an_infinite_power():
+    for base in (S.Zero, Float(0)):
+        p = Pow(base, oo, evaluate=False)
+        for pred in (Q.zero, Q.real, Q.integer, Q.even):
+            assert _ask_recursive(pred(p)) is True
+        for pred in (Q.nonzero, Q.positive, Q.negative):
+            assert _ask_recursive(pred(p)) is False
+    for pred in (Q.zero, Q.real, Q.integer):
+        assert _ask_recursive(pred(exp(-oo, evaluate=False))) is True
+
+
+def test_false_assumptions():
+    assert ask(Q.positive(1), False) is True
+    assert _ask_recursive(Q.positive(1), False) is True
+    assert _ask_recursive(Q.real(x), False) is None
+
+
+def test_powers_which_are_algebraic_or_extended_real():
+    for e in (1/x, x**-2, 1/sqrt(x)):
+        for a in (Q.zero(x), Q.integer(x), Q.algebraic(x)):
+            for pred in (Q.transcendental, Q.positive_infinite,
+                         Q.negative_infinite):
+                assert _ask_recursive(pred(e), a) is False
+        assert _ask_recursive(Q.transcendental(e), Q.infinite(x)) is False
+    for b in (2, S.Half, pi):
+        assert _ask_recursive(Q.extended_real(b**x), Q.extended_real(x)) is True
+    assert _ask_recursive(Q.extended_real(y**x),
+                          Q.positive(y) & Q.negative_infinite(x)) is True
+    assert _ask_recursive(Q.extended_real(I*oo)) is False
+    assert _ask_recursive(Q.extended_real(1 + I*oo)) is False
+
+
+def test_assumed_is_true():
+    for q in (Q.is_true(x), Q.is_true(~x)):
+        assert _ask_recursive(q, q) is True
+        assert _ask_recursive(q, ~q) is False
+        assert _ask_recursive(q) is None
+
+
+def test_product_with_an_infinite_factor():
+    assert _ask_recursive(Q.nonzero(x*y), Q.infinite(x)) is False
+    assert _ask_recursive(Q.nonzero(oo*x)) is False
+    assert _ask_recursive(Q.complex(oo*x), Q.real(x)) is False
+    p = Mul(oo, oo, evaluate=False)
+    for pred in (Q.nonzero, Q.complex):
+        assert _ask_recursive(pred(p)) is False
+        assert ask(pred(p)) is False
+    assert ask(Q.negative(p)) is False
+
+
+def test_numbers_which_cannot_be_evaluated():
+    k = Symbol('k')
+    assert ask(Q.composite(subfactorial(-1))) is None
+    assert ask(Q.rational(1/Sum((-1)**k, (k, 1, oo)))) is None
+    assert _ask_recursive(Q.composite(Add(2, -1, evaluate=False))) is False
+
+
+def test_numbers_which_are_not_integers_or_not_real():
+    assert _ask_recursive(Q.integer(exp(2))) is False
+    assert _ask_recursive(Q.integer(exp(k)), Q.integer(k) & Q.positive(k)) is False
+    assert _ask_recursive(Q.integer(exp(1 + I))) is False
+    assert _ask_recursive(Q.even(pi**k), Q.integer(k) & Q.positive(k)) is False
+    assert _ask_recursive(Q.real(acot(1 + I))) is False
+    assert _ask_recursive(Q.real(acot(x)), Q.imaginary(x)) is False
+
+
+def test_functions_of_a_vector():
+    N = CoordSys3D('N')
+    assert ask(Q.rational(log(N.i))) is None
+    assert ask(Q.algebraic(acos(N.i))) is None
+    assert ask(Q.nonnegative(acos(N.i))) is None
+    assert _ask_recursive(Q.positive(log(N.i))) is None
+    assert _ask_recursive(Q.rational(log(x)), Q.zero(x - 1)) is True
+
+
+def test_complex_power_of_noncommutative_symbol():
+    d = Symbol('d', commutative=False)
+    assert _ask_recursive(Q.complex(1/d)) is False
+    assert ask(Q.complex(1/d)) is False

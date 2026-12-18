@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from weakref import WeakKeyDictionary
 from sympy.core.symbol import Str
 from sympy.core.sympify import _sympify
 from sympy.logic.boolalg import Boolean, false, true
@@ -169,6 +170,12 @@ class AppliedPredicate(Boolean):
         return set()
 
 
+# What ``sympy.assumptions.rules.dispatch`` has collected for each class of
+# expressions, for numbers and for matrices. It is emptied when a handler is
+# registered.
+steps_cache: WeakKeyDictionary[type, dict] = WeakKeyDictionary()
+
+
 class PredicateMeta(type):
     def __new__(cls, clsname, bases, dct):
         # If handler is not defined, assign empty dispatcher.
@@ -235,7 +242,8 @@ class Predicate(Boolean, metaclass=PredicateMeta):
     unevaluated. To obtain the truth value of applied predicate, use the
     function ``ask``.
 
-    Evaluation of predicate is done by multiple dispatching. You can
+    Evaluation of predicate is done by the rules in
+    ``sympy.assumptions.rules`` and by multiple dispatching. You can
     register new handler to the predicate to support new types.
 
     Every predicate in SymPy can be accessed via the property of ``Q``.
@@ -318,7 +326,12 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         """
         if cls.handler is None:
             raise TypeError(f"{type(cls)} cannot be dispatched.")
-        return cls.handler.register(*types, **kwargs)
+        add = cls.handler.register(*types, **kwargs)
+        def register(func):
+            func = add(func)
+            steps_cache.clear()
+            return func
+        return register
 
     @classmethod
     def register_many(cls, *types, **kwargs):
@@ -339,14 +352,17 @@ class Predicate(Boolean, metaclass=PredicateMeta):
         """
         Evaluate ``self(*args)`` under the given assumptions.
 
-        This uses only direct resolution methods, not logical inference.
+        This uses only the rules in ``sympy.assumptions.rules`` and the
+        registered handlers, not logical inference.
         """
-        result = None
-        try:
-            result = self.handler(*args, assumptions=assumptions)
-        except NotImplementedError:
-            pass
-        return result
+        if type(self).eval is not Predicate.eval:
+            # Called by a subclass which overrides this method
+            try:
+                return self.handler(*args, assumptions=assumptions)
+            except NotImplementedError:
+                return None
+        from sympy.assumptions.rules.search import decide
+        return decide(self, args, assumptions)
 
     def _eval_refine(self, assumptions):
         # When Predicate is no longer Boolean, delete this method

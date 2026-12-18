@@ -1,179 +1,237 @@
 """
 This module contains query handlers responsible for Matrices queries:
 Square, Symmetric, Invertible etc.
+
+Most of what is known about these is in ``sympy.assumptions.rules.matrices``.
 """
 from __future__ import annotations
 
-from sympy.logic.boolalg import conjuncts
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
-from sympy.assumptions.handlers import test_closed_group
 from sympy.matrices import MatrixBase
-from sympy.matrices.expressions import (Adjoint, BlockMatrix, BlockDiagMatrix, Conjugate,
-    Determinant, DiagMatrix, DiagonalMatrix, HadamardProduct, Identity, Inverse,
-    MatAdd, MatMul, MatPow, MatrixExpr, MatrixSlice, MatrixSymbol, OneMatrix,
-    Trace, Transpose, ZeroMatrix)
+from sympy.matrices.expressions import (BlockMatrix, BlockDiagMatrix,
+    MatMul, MatPow, MatrixSlice, MatrixSymbol, OneMatrix, Trace)
 from sympy.matrices.expressions.blockmatrix import reblock_2x2
-from sympy.matrices.expressions.factorizations import Factorization
+from sympy.matrices.expressions.factorizations import (Factorization, LofLU,
+    QofQR, RofQR, SofSVD, UofLU, UofSVD, VofSVD)
 from sympy.matrices.expressions.fourier import DFT
-from sympy.core.logic import fuzzy_and
-from sympy.utilities.iterables import sift
-from sympy.core import Basic
+from sympy.matrices.expressions.matexpr import MatrixElement, MatrixExpr
+from sympy.matrices.expressions.special import (GenericIdentity,
+    GenericZeroMatrix)
+from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
+from sympy.core.singleton import S
 
 from ..predicates.matrices import (SquarePredicate, SymmetricPredicate,
     InvertiblePredicate, OrthogonalPredicate, UnitaryPredicate,
     FullRankPredicate, PositiveDefinitePredicate, UpperTriangularPredicate,
     LowerTriangularPredicate, DiagonalPredicate, IntegerElementsPredicate,
     RealElementsPredicate, ComplexElementsPredicate)
+from ..predicates.order import PositivePredicate
+from ..predicates.sets import RealPredicate
 
-
-def _Factorization(predicate, expr, assumptions):
-    if predicate in expr.predicates:
-        return True
+__all__ = [
+    'SquarePredicate', 'SymmetricPredicate', 'InvertiblePredicate',
+    'OrthogonalPredicate', 'UnitaryPredicate', 'FullRankPredicate',
+    'PositiveDefinitePredicate', 'UpperTriangularPredicate',
+    'LowerTriangularPredicate', 'DiagonalPredicate',
+    'IntegerElementsPredicate', 'RealElementsPredicate',
+    'ComplexElementsPredicate',
+]
 
 
 # SquarePredicate
 
 @SquarePredicate.register(MatrixExpr)
 def _(expr, assumptions):
-    return expr.shape[0] == expr.shape[1]
+    if isinstance(expr, (GenericIdentity, GenericZeroMatrix)):
+        # These have no shape.
+        return None
+    rows, cols = expr.shape
+    return rows == cols or S(rows - cols).expand().is_zero is True
+
+
+def _holds(proposition, assumptions):
+    return _ask_recursive(proposition, assumptions) is True
+
+
+def _at_most_one(n):
+    return fuzzy_not((n - 1).is_positive)
+
+
+def _matrices(expr):
+    """The matrices of a product, if the numbers in it multiply to 1."""
+    coeff, matrices = expr.as_coeff_matrices()
+    if coeff is S.One:
+        return matrices
+    return None
+
+
+def _product(matrices):
+    return matrices[0] if len(matrices) == 1 else MatMul(*matrices)
+
+
+def _outer_pairs(matrices, pair):
+    """
+    The number of factors at each end of a product which are matched by the
+    factors at the other end.
+    """
+    i = 0
+    while i < len(matrices) - 1 - i and pair(matrices[i], matrices[-1 - i]):
+        i += 1
+    return i
+
+
+def _base(matrix):
+    return matrix.args[0] if isinstance(matrix, MatPow) else matrix
+
+
+def _rank_is_reduced(matrices):
+    """
+    Whether the product of the matrices passes through fewer dimensions than
+    both of its own, so that it cannot have full rank.
+    """
+    rows, cols = matrices[0].rows, matrices[-1].cols
+    return any((rows - m.cols).is_positive and (cols - m.cols).is_positive
+               for m in matrices[:-1])
+
+
+# Predicates which are handled in the same way
+
+def _register_factorization(predicate, cls):
+    @cls.register(Factorization)
+    def _(expr, assumptions):
+        if predicate in expr.predicates:
+            return True
+
+for _predicate, _cls in (
+        (Q.orthogonal, OrthogonalPredicate),
+        (Q.unitary, UnitaryPredicate),
+        (Q.upper_triangular, UpperTriangularPredicate),
+        (Q.lower_triangular, LowerTriangularPredicate),
+        (Q.diagonal, DiagonalPredicate)):
+    _register_factorization(_predicate, _cls)
+
+
+# A slice with the same rows and columns of a matrix, such as A[1:3, 1:3],
+# is symmetric, positive definite or diagonal if the matrix is. It is upper
+# or lower triangular if the rows and columns are also in order. Only the
+# whole matrix is certain to be invertible. A slice of all rows and columns
+# has every property that the matrix has, and no other.
+
+def _is_full(expr):
+    return all(start == 0 and step == 1 and (stop - n).is_nonnegative is True
+               for (start, stop, step), n in (
+                   (expr.rowslice, expr.parent.rows),
+                   (expr.colslice, expr.parent.cols)))
+
+def _is_whole(expr):
+    start, stop, step = expr.rowslice
+    return (expr.on_diag and start == 0 and step == 1
+            and (stop - expr.parent.rows).is_nonnegative is True)
+
+def _in_order(expr):
+    start, _, step = expr.rowslice
+    return expr.on_diag and step.is_positive and start.is_nonnegative
+
+def _register_slice(predicate, cls, selected):
+    @cls.register(MatrixSlice)
+    def _(expr, assumptions):
+        if _is_full(expr):
+            return _ask_recursive(predicate(expr.parent), assumptions)
+        if selected(expr) and _holds(predicate(expr.parent), assumptions):
+            return True
+
+for _predicate, _cls, _selected in (
+        (Q.symmetric, SymmetricPredicate, lambda e: e.on_diag),
+        (Q.positive_definite, PositiveDefinitePredicate, lambda e: e.on_diag),
+        (Q.upper_triangular, UpperTriangularPredicate, _in_order),
+        (Q.lower_triangular, LowerTriangularPredicate, _in_order),
+        (Q.invertible, InvertiblePredicate, _is_whole),
+        (Q.orthogonal, OrthogonalPredicate, _is_whole),
+        (Q.unitary, UnitaryPredicate, _is_whole)):
+    _register_slice(_predicate, _cls, _selected)
+
+
+# A matrix of ones is invertible, positive definite or diagonal only if it is
+# 0 by 0 or 1 by 1.
+
+def _ones_at_most_one_by_one(expr, assumptions):
+    rows, cols = expr.shape
+    if rows == cols:
+        return _at_most_one(rows)
+
+for _cls in (InvertiblePredicate, PositiveDefinitePredicate, DiagonalPredicate):
+    _cls.register(OneMatrix)(_ones_at_most_one_by_one)
+
+@FullRankPredicate.register(OneMatrix)
+def _(expr, assumptions):
+    rows, cols = expr.shape
+    return fuzzy_or([_at_most_one(rows), _at_most_one(cols)])
+
+@UpperTriangularPredicate.register(OneMatrix)
+def _(expr, assumptions):
+    rows, cols = expr.shape
+    return fuzzy_or([_at_most_one(rows), cols.is_zero])
+
+@LowerTriangularPredicate.register(OneMatrix)
+def _(expr, assumptions):
+    rows, cols = expr.shape
+    return fuzzy_or([_at_most_one(cols), rows.is_zero])
 
 
 # SymmetricPredicate
 
 @SymmetricPredicate.register(MatMul)
 def _(expr, assumptions):
-    factor, mmul = expr.as_coeff_mmul()
-    if all(_ask_recursive(Q.symmetric(arg), assumptions) for arg in mmul.args):
+    """
+    The product is symmetric if it reads the same backwards and transposed,
+    as ``A.T*B*A`` with symmetric ``B``, or if its factors are symmetric
+    powers of one matrix.
+    """
+    matrices = _matrices(expr)
+    if matrices is None:
+        return None
+    i = _outer_pairs(matrices, lambda a, b: a == b.T
+                     or a == b and _holds(Q.symmetric(a), assumptions))
+    middle = matrices[i:len(matrices) - i]
+    if not middle:
         return True
-    # TODO: implement sathandlers system for the matrices.
-    # Now it duplicates the general fact: Implies(Q.diagonal, Q.symmetric).
-    if _ask_recursive(Q.diagonal(expr), assumptions):
-        return True
-    if len(mmul.args) >= 2 and mmul.args[0] == mmul.args[-1].T:
-        if len(mmul.args) == 2:
+    if i or len(middle) == 1:
+        if _holds(Q.symmetric(_product(middle)), assumptions):
             return True
-        return _ask_recursive(Q.symmetric(MatMul(*mmul.args[1:-1])), assumptions)
-
-@SymmetricPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    non_negative = _ask_recursive(~Q.negative(exp), assumptions)
-    if (non_negative or non_negative == False
-                        and _ask_recursive(Q.invertible(base), assumptions)):
-        return _ask_recursive(Q.symmetric(base), assumptions)
-    return None
-
-@SymmetricPredicate.register(MatAdd)
-def _(expr, assumptions):
-    return all(_ask_recursive(Q.symmetric(arg), assumptions) for arg in expr.args)
-
-@SymmetricPredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if not expr.is_square:
-        return False
-    # TODO: implement sathandlers system for the matrices.
-    # Now it duplicates the general fact: Implies(Q.diagonal, Q.symmetric).
-    if _ask_recursive(Q.diagonal(expr), assumptions):
+    elif (len({_base(m) for m in middle}) == 1
+            and all(_holds(Q.symmetric(m), assumptions) for m in middle)):
         return True
-    if Q.symmetric(expr) in conjuncts(assumptions):
-        return True
-
-@SymmetricPredicate.register_many(OneMatrix, ZeroMatrix, DiagonalMatrix, DiagMatrix)
-def _(expr, assumptions):
-    return _ask_recursive(Q.square(expr), assumptions)
-
-@SymmetricPredicate.register_many(Inverse, Transpose)
-def _(expr, assumptions):
-    return _ask_recursive(Q.symmetric(expr.arg), assumptions)
-
-@SymmetricPredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    # TODO: implement sathandlers system for the matrices.
-    # Now it duplicates the general fact: Implies(Q.diagonal, Q.symmetric).
-    if _ask_recursive(Q.diagonal(expr), assumptions):
-        return True
-    if not expr.on_diag:
-        return None
-    else:
-        return _ask_recursive(Q.symmetric(expr.parent), assumptions)
-
-@SymmetricPredicate.register(Identity)
-def _(expr, assumptions):
-    return True
 
 
 # InvertiblePredicate
 
-@InvertiblePredicate.register(MatMul)
-def _(expr, assumptions):
-    factor, mmul = expr.as_coeff_mmul()
-    if all(_ask_recursive(Q.invertible(arg), assumptions) for arg in mmul.args):
-        return True
-    if any(_ask_recursive(Q.invertible(arg), assumptions) is False
-            for arg in mmul.args):
-        return False
-
-@InvertiblePredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    if exp.is_negative == False:
-        return _ask_recursive(Q.invertible(base), assumptions)
-    return None
-
-@InvertiblePredicate.register(MatAdd)
-def _(expr, assumptions):
-    return None
-
-@InvertiblePredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if not expr.is_square:
-        return False
-    if Q.invertible(expr) in conjuncts(assumptions):
-        return True
-
-@InvertiblePredicate.register_many(Identity, Inverse)
-def _(expr, assumptions):
-    return True
-
-@InvertiblePredicate.register(ZeroMatrix)
-def _(expr, assumptions):
-    return False
-
-@InvertiblePredicate.register(OneMatrix)
-def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
-
-@InvertiblePredicate.register_many(Transpose, Adjoint, Conjugate)
-def _(expr, assumptions):
-    return _ask_recursive(Q.invertible(expr.arg), assumptions)
-
-@InvertiblePredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    if not expr.on_diag:
-        return None
-    else:
-        return _ask_recursive(Q.invertible(expr.parent), assumptions)
-
 @InvertiblePredicate.register(MatrixBase)
 def _(expr, assumptions):
+    """
+    The rank of a matrix with symbols takes them to be nonzero where that
+    matters, so the determinant is used instead.
+    """
     if not expr.is_square:
         return False
-    return expr.rank() == expr.rows
+    if all(e.is_number for e in expr):
+        return expr.rank() == expr.rows
+    det = expr.det()
+    if _holds(Q.zero(det), assumptions):
+        return False
+    if _holds(Q.complex(det) & ~Q.zero(det), assumptions):
+        return True
 
-@InvertiblePredicate.register(MatrixExpr)
+def _is_zero_times_nonempty(expr, assumptions):
+    coeff, matrices = expr.as_coeff_matrices()
+    return (coeff is not S.One and expr.rows.is_positive
+            and expr.cols.is_positive and _holds(Q.zero(coeff), assumptions))
+
+@InvertiblePredicate.register(MatMul)
 def _(expr, assumptions):
-    if not expr.is_square:
+    if (_rank_is_reduced([a for a in expr.args if a.is_Matrix])
+            or _is_zero_times_nonempty(expr, assumptions)):
         return False
-    return None
 
 @InvertiblePredicate.register(BlockMatrix)
 def _(expr, assumptions):
@@ -209,328 +267,106 @@ def _(expr, assumptions):
     return fuzzy_and([_ask_recursive(Q.invertible(a), assumptions) for a in expr.diag])
 
 
-# OrthogonalPredicate
+# OrthogonalPredicate and UnitaryPredicate
 
 @OrthogonalPredicate.register(MatMul)
 def _(expr, assumptions):
-    factor, mmul = expr.as_coeff_mmul()
-    if (all(_ask_recursive(Q.orthogonal(arg), assumptions) for arg in mmul.args) and
-            factor == 1):
+    coeff, matrices = expr.as_coeff_matrices()
+    if coeff == -1 and _holds(Q.orthogonal(_product(matrices)), assumptions):
         return True
-    if any(_ask_recursive(Q.invertible(arg), assumptions) is False
-            for arg in mmul.args):
-        return False
-
-@OrthogonalPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if int_exp:
-        return _ask_recursive(Q.orthogonal(base), assumptions)
-    return None
-
-@OrthogonalPredicate.register(MatAdd)
-def _(expr, assumptions):
-    if (len(expr.args) == 1 and
-            _ask_recursive(Q.orthogonal(expr.args[0]), assumptions)):
-        return True
-
-@OrthogonalPredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if (not expr.is_square or
-                    _ask_recursive(Q.invertible(expr), assumptions) is False):
-        return False
-    if Q.orthogonal(expr) in conjuncts(assumptions):
-        return True
-
-@OrthogonalPredicate.register(Identity)
-def _(expr, assumptions):
-    return True
-
-@OrthogonalPredicate.register(ZeroMatrix)
-def _(expr, assumptions):
-    return False
-
-@OrthogonalPredicate.register_many(Inverse, Transpose)
-def _(expr, assumptions):
-    return _ask_recursive(Q.orthogonal(expr.arg), assumptions)
-
-@OrthogonalPredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    if not expr.on_diag:
-        return None
-    else:
-        return _ask_recursive(Q.orthogonal(expr.parent), assumptions)
-
-@OrthogonalPredicate.register(Factorization)
-def _(expr, assumptions):
-    return _Factorization(Q.orthogonal, expr, assumptions)
-
-
-# UnitaryPredicate
 
 @UnitaryPredicate.register(MatMul)
 def _(expr, assumptions):
-    factor, mmul = expr.as_coeff_mmul()
-    if (all(_ask_recursive(Q.unitary(arg), assumptions) for arg in mmul.args) and
-            abs(factor) == 1):
-        return True
-    if any(_ask_recursive(Q.invertible(arg), assumptions) is False
-            for arg in mmul.args):
-        return False
-
-@UnitaryPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if int_exp:
-        return _ask_recursive(Q.unitary(base), assumptions)
-    return None
-
-@UnitaryPredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if (not expr.is_square or
-                    _ask_recursive(Q.invertible(expr), assumptions) is False):
-        return False
-    if Q.unitary(expr) in conjuncts(assumptions):
+    coeff, matrices = expr.as_coeff_matrices()
+    if (coeff is not S.One and abs(coeff) == 1
+            and _holds(Q.unitary(_product(matrices)), assumptions)):
         return True
 
-@UnitaryPredicate.register_many(Inverse, Transpose, Adjoint, Conjugate)
-def _(expr, assumptions):
-    return _ask_recursive(Q.unitary(expr.arg), assumptions)
-
-@UnitaryPredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    if not expr.on_diag:
-        return None
-    else:
-        return _ask_recursive(Q.unitary(expr.parent), assumptions)
-
-@UnitaryPredicate.register_many(DFT, Identity)
+@UnitaryPredicate.register(DFT)
 def _(expr, assumptions):
     return True
-
-@UnitaryPredicate.register(ZeroMatrix)
-def _(expr, assumptions):
-    return False
-
-@UnitaryPredicate.register(Factorization)
-def _(expr, assumptions):
-    return _Factorization(Q.unitary, expr, assumptions)
 
 
 # FullRankPredicate
 
 @FullRankPredicate.register(MatMul)
 def _(expr, assumptions):
-    if all(_ask_recursive(Q.fullrank(arg), assumptions) for arg in expr.args):
+    """
+    A product of matrices of full rank has full rank if none of them has more
+    rows than columns, or none has more columns than rows. Otherwise it can
+    be positive definite, as ``A*A.adjoint()``, and so invertible.
+    """
+    matrices = [a for a in expr.args if a.is_Matrix]
+    if (_rank_is_reduced(matrices)
+            or _is_zero_times_nonempty(expr, assumptions)):
+        return False
+    if len(matrices) < len(expr.args):
+        return None
+    differences = [m.rows - m.cols for m in matrices]
+    if (all(d.is_nonnegative for d in differences)
+            or all(d.is_nonpositive for d in differences)):
+        if all(_holds(Q.fullrank(m), assumptions) for m in matrices):
+            return True
+    elif _holds(Q.positive_definite(expr), assumptions):
         return True
-
-@FullRankPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if int_exp and _ask_recursive(~Q.negative(exp), assumptions):
-        return _ask_recursive(Q.fullrank(base), assumptions)
-    return None
-
-@FullRankPredicate.register(Identity)
-def _(expr, assumptions):
-    return True
-
-@FullRankPredicate.register(ZeroMatrix)
-def _(expr, assumptions):
-    return False
-
-@FullRankPredicate.register(OneMatrix)
-def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
-
-@FullRankPredicate.register_many(Inverse, Transpose, Adjoint, Conjugate)
-def _(expr, assumptions):
-    return _ask_recursive(Q.fullrank(expr.arg), assumptions)
 
 @FullRankPredicate.register(MatrixSlice)
 def _(expr, assumptions):
-    if _ask_recursive(Q.orthogonal(expr.parent), assumptions):
-        return True
+    """Rows, or columns, of an invertible matrix are linearly independent."""
+    if _is_full(expr):
+        return _ask_recursive(Q.fullrank(expr.parent), assumptions)
+    rows, cols = expr.parent.shape
+    for (start, stop, step), n in ((expr.rowslice, rows), (expr.colslice, cols)):
+        if (start == 0 and step == 1 and (stop - n).is_nonnegative
+                and _holds(Q.invertible(expr.parent), assumptions)):
+            return True
 
 
 # PositiveDefinitePredicate
 
-@PositiveDefinitePredicate.register(MatMul)
-def _(expr, assumptions):
-    factor, mmul = expr.as_coeff_mmul()
-    if (all(_ask_recursive(Q.positive_definite(arg), assumptions)
-            for arg in mmul.args) and factor > 0):
-        return True
-    if (len(mmul.args) >= 2
-            and mmul.args[0] == mmul.args[-1].T
-            and _ask_recursive(Q.fullrank(mmul.args[0]), assumptions)):
-        return _ask_recursive(Q.positive_definite(
-            MatMul(*mmul.args[1:-1])), assumptions)
+def _is_injective(matrix, assumptions):
+    return ((matrix.rows - matrix.cols).is_nonnegative
+            and _holds(Q.fullrank(matrix), assumptions))
 
-@PositiveDefinitePredicate.register(MatPow)
-def _(expr, assumptions):
-    # a power of a positive definite matrix is positive definite
-    if _ask_recursive(Q.positive_definite(expr.args[0]), assumptions):
-        return True
-
-@PositiveDefinitePredicate.register(MatAdd)
-def _(expr, assumptions):
-    if all(_ask_recursive(Q.positive_definite(arg), assumptions)
-            for arg in expr.args):
-        return True
-
-@PositiveDefinitePredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if not expr.is_square:
-        return False
-    if Q.positive_definite(expr) in conjuncts(assumptions):
-        return True
-
-@PositiveDefinitePredicate.register(Identity)
-def _(expr, assumptions):
-    return True
-
-@PositiveDefinitePredicate.register(ZeroMatrix)
-def _(expr, assumptions):
+def _congruent(a, b, assumptions):
+    """Whether ``a*M*b`` is positive definite if ``M`` is."""
+    if a == b.T:
+        return (_holds(Q.real_elements(b), assumptions)
+                and _is_injective(b, assumptions))
+    if a == b.adjoint():
+        return _is_injective(b, assumptions)
+    if a == b:
+        return _holds(Q.invertible(b), assumptions) and (
+            _holds(Q.positive_definite(b), assumptions)
+            or _holds(Q.symmetric(b) & Q.real_elements(b), assumptions))
     return False
 
-@PositiveDefinitePredicate.register(OneMatrix)
+@PositiveDefinitePredicate.register(MatMul)
 def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
-
-@PositiveDefinitePredicate.register_many(Inverse, Transpose)
-def _(expr, assumptions):
-    return _ask_recursive(Q.positive_definite(expr.arg), assumptions)
-
-@PositiveDefinitePredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    if not expr.on_diag:
+    """
+    The product is positive definite if it is congruent to a positive
+    definite matrix, as ``A.T*B*A`` with real ``A`` of full column rank, or
+    if its factors are positive definite and commute, being powers of one
+    matrix or diagonal. It is the identity if it is ``A.T*A`` or ``A*A.T``
+    with orthogonal ``A``, or nested products of such.
+    """
+    matrices = _matrices(expr)
+    if matrices is None:
         return None
-    else:
-        return _ask_recursive(Q.positive_definite(expr.parent), assumptions)
-
-
-# UpperTriangularPredicate
-
-@UpperTriangularPredicate.register(MatMul)
-def _(expr, assumptions):
-    factor, matrices = expr.as_coeff_matrices()
-    if all(_ask_recursive(Q.upper_triangular(m), assumptions) for m in matrices):
+    if 2*_outer_pairs(matrices, lambda a, b: a == b.T and _holds(
+            Q.orthogonal(b), assumptions)) == len(matrices):
         return True
-
-@UpperTriangularPredicate.register(MatAdd)
-def _(expr, assumptions):
-    if all(_ask_recursive(Q.upper_triangular(arg), assumptions) for arg in expr.args):
+    i = _outer_pairs(matrices, lambda a, b: _congruent(a, b, assumptions))
+    middle = matrices[i:len(matrices) - i]
+    if not middle:
         return True
-
-@UpperTriangularPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    non_negative = _ask_recursive(~Q.negative(exp), assumptions)
-    if (non_negative or non_negative == False
-                        and _ask_recursive(Q.invertible(base), assumptions)):
-        return _ask_recursive(Q.upper_triangular(base), assumptions)
-    return None
-
-@UpperTriangularPredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if Q.upper_triangular(expr) in conjuncts(assumptions):
+    if i or len(middle) == 1:
+        if _holds(Q.positive_definite(_product(middle)), assumptions):
+            return True
+    elif ((len({_base(m) for m in middle}) == 1
+            or all(_holds(Q.diagonal(m), assumptions) for m in middle))
+            and all(_holds(Q.positive_definite(m), assumptions) for m in middle)):
         return True
-
-@UpperTriangularPredicate.register_many(Identity, ZeroMatrix, DiagonalMatrix, DiagMatrix)
-def _(expr, assumptions):
-    return True
-
-@UpperTriangularPredicate.register(OneMatrix)
-def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
-
-@UpperTriangularPredicate.register(Transpose)
-def _(expr, assumptions):
-    return _ask_recursive(Q.lower_triangular(expr.arg), assumptions)
-
-@UpperTriangularPredicate.register(Inverse)
-def _(expr, assumptions):
-    return _ask_recursive(Q.upper_triangular(expr.arg), assumptions)
-
-@UpperTriangularPredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    if not expr.on_diag:
-        return None
-    else:
-        return _ask_recursive(Q.upper_triangular(expr.parent), assumptions)
-
-@UpperTriangularPredicate.register(Factorization)
-def _(expr, assumptions):
-    return _Factorization(Q.upper_triangular, expr, assumptions)
-
-# LowerTriangularPredicate
-
-@LowerTriangularPredicate.register(MatMul)
-def _(expr, assumptions):
-    factor, matrices = expr.as_coeff_matrices()
-    if all(_ask_recursive(Q.lower_triangular(m), assumptions) for m in matrices):
-        return True
-
-@LowerTriangularPredicate.register(MatAdd)
-def _(expr, assumptions):
-    if all(_ask_recursive(Q.lower_triangular(arg), assumptions) for arg in expr.args):
-        return True
-
-@LowerTriangularPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    non_negative = _ask_recursive(~Q.negative(exp), assumptions)
-    if (non_negative or non_negative == False
-                        and _ask_recursive(Q.invertible(base), assumptions)):
-        return _ask_recursive(Q.lower_triangular(base), assumptions)
-    return None
-
-@LowerTriangularPredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if Q.lower_triangular(expr) in conjuncts(assumptions):
-        return True
-
-@LowerTriangularPredicate.register_many(Identity, ZeroMatrix, DiagonalMatrix, DiagMatrix)
-def _(expr, assumptions):
-    return True
-
-@LowerTriangularPredicate.register(OneMatrix)
-def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
-
-@LowerTriangularPredicate.register(Transpose)
-def _(expr, assumptions):
-    return _ask_recursive(Q.upper_triangular(expr.arg), assumptions)
-
-@LowerTriangularPredicate.register(Inverse)
-def _(expr, assumptions):
-    return _ask_recursive(Q.lower_triangular(expr.arg), assumptions)
-
-@LowerTriangularPredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    if not expr.on_diag:
-        return None
-    else:
-        return _ask_recursive(Q.lower_triangular(expr.parent), assumptions)
-
-@LowerTriangularPredicate.register(Factorization)
-def _(expr, assumptions):
-    return _Factorization(Q.lower_triangular, expr, assumptions)
 
 
 # DiagonalPredicate
@@ -538,193 +374,84 @@ def _(expr, assumptions):
 def _is_empty_or_1x1(expr):
     return expr.shape in ((0, 0), (1, 1))
 
-@DiagonalPredicate.register(MatMul)
+@DiagonalPredicate.register_many(MatMul, MatrixSymbol)
 def _(expr, assumptions):
     if _is_empty_or_1x1(expr):
         return True
-    factor, matrices = expr.as_coeff_matrices()
-    if all(_ask_recursive(Q.diagonal(m), assumptions) for m in matrices):
-        return True
-
-@DiagonalPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    non_negative = _ask_recursive(~Q.negative(exp), assumptions)
-    if (non_negative or non_negative == False
-                        and _ask_recursive(Q.invertible(base), assumptions)):
-        return _ask_recursive(Q.diagonal(base), assumptions)
-    return None
-
-@DiagonalPredicate.register(MatAdd)
-def _(expr, assumptions):
-    if all(_ask_recursive(Q.diagonal(arg), assumptions) for arg in expr.args):
-        return True
-
-@DiagonalPredicate.register(MatrixSymbol)
-def _(expr, assumptions):
-    if _is_empty_or_1x1(expr):
-        return True
-    if Q.diagonal(expr) in conjuncts(assumptions):
-        return True
-
-@DiagonalPredicate.register(OneMatrix)
-def _(expr, assumptions):
-    return expr.shape[0] == 1 and expr.shape[1] == 1
-
-@DiagonalPredicate.register_many(Inverse, Transpose, Adjoint, Conjugate)
-def _(expr, assumptions):
-    return _ask_recursive(Q.diagonal(expr.arg), assumptions)
 
 @DiagonalPredicate.register(MatrixSlice)
 def _(expr, assumptions):
+    if _is_full(expr):
+        return _ask_recursive(Q.diagonal(expr.parent), assumptions)
     if _is_empty_or_1x1(expr):
         return True
-    if not expr.on_diag:
-        return None
-    else:
-        return _ask_recursive(Q.diagonal(expr.parent), assumptions)
-
-@DiagonalPredicate.register_many(DiagonalMatrix, DiagMatrix, Identity, ZeroMatrix)
-def _(expr, assumptions):
-    return True
-
-@DiagonalPredicate.register(Factorization)
-def _(expr, assumptions):
-    return _Factorization(Q.diagonal, expr, assumptions)
+    if expr.on_diag and _holds(Q.diagonal(expr.parent), assumptions):
+        return True
 
 
-# IntegerElementsPredicate
+# Predicates of the elements
 
-def BM_elements(predicate, expr, assumptions):
-    """ Block Matrix elements. """
-    return all(_ask_recursive(predicate(b), assumptions) for b in expr.blocks)
+def _register_elements(predicate, cls):
+    @cls.register(MatrixSlice)
+    def _(expr, assumptions):
+        if _is_full(expr):
+            return _ask_recursive(predicate(expr.parent), assumptions)
+        if _holds(predicate(expr.parent), assumptions):
+            return True
 
-def MS_elements(predicate, expr, assumptions):
-    """ Matrix Slice elements. """
-    return _ask_recursive(predicate(expr.parent), assumptions)
+    @cls.register(BlockMatrix)
+    def _(expr, assumptions):
+        return fuzzy_and([_ask_recursive(predicate(b), assumptions)
+                          for b in expr.blocks])
 
-def MatMul_elements(matrix_predicate, scalar_predicate, expr, assumptions):
-    d = sift(expr.args, lambda x: isinstance(x, MatrixExpr))
-    factors, matrices = d[False], d[True]
-    return fuzzy_and([
-        test_closed_group(Basic(*factors), assumptions, scalar_predicate),
-        test_closed_group(Basic(*matrices), assumptions, matrix_predicate)])
+def _register_factorization_elements(predicate, cls):
+    @cls.register(Factorization)
+    def _(expr, assumptions):
+        if _holds(predicate(expr.arg), assumptions):
+            return True
 
+for _predicate, _cls in (
+        (Q.integer_elements, IntegerElementsPredicate),
+        (Q.real_elements, RealElementsPredicate),
+        (Q.complex_elements, ComplexElementsPredicate)):
+    _register_elements(_predicate, _cls)
 
-@IntegerElementsPredicate.register_many(Determinant, HadamardProduct, MatAdd,
-    Trace, Transpose)
-def _(expr, assumptions):
-    return test_closed_group(expr, assumptions, Q.integer_elements)
-
-@IntegerElementsPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    if exp.is_negative == False:
-        return _ask_recursive(Q.integer_elements(base), assumptions)
-    return None
-
-@IntegerElementsPredicate.register_many(Identity, OneMatrix, ZeroMatrix)
-def _(expr, assumptions):
-    return True
+_register_factorization_elements(Q.complex_elements, ComplexElementsPredicate)
 
 @IntegerElementsPredicate.register(MatMul)
 def _(expr, assumptions):
-    return MatMul_elements(Q.integer_elements, Q.integer, expr, assumptions)
+    """The negative of a matrix has integer elements if it has."""
+    coeff, matrices = expr.as_coeff_matrices()
+    if coeff is S.NegativeOne:
+        return _ask_recursive(Q.integer_elements(_product(matrices)),
+                              assumptions)
 
-@IntegerElementsPredicate.register(MatrixSlice)
+# The eigenvalues and eigenvectors of a real matrix, and the Cholesky factors
+# of one which is not positive definite, need not be real.
+_REAL_FACTORS = (LofLU, UofLU, QofQR, RofQR, UofSVD, SofSVD, VofSVD)
+
+@RealElementsPredicate.register(Factorization)
 def _(expr, assumptions):
-    return MS_elements(Q.integer_elements, expr, assumptions)
-
-@IntegerElementsPredicate.register(BlockMatrix)
-def _(expr, assumptions):
-    return BM_elements(Q.integer_elements, expr, assumptions)
-
-@IntegerElementsPredicate.register_many(DiagMatrix, DiagonalMatrix)
-def _(expr, assumptions):
-    return _ask_recursive(Q.integer_elements(expr.args[0]), assumptions)
-
-
-# RealElementsPredicate
-
-@RealElementsPredicate.register_many(Determinant, Factorization, HadamardProduct,
-    MatAdd, Trace, Transpose)
-def _(expr, assumptions):
-    return test_closed_group(expr, assumptions, Q.real_elements)
-
-@RealElementsPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    non_negative = _ask_recursive(~Q.negative(exp), assumptions)
-    if (non_negative or non_negative == False
-                        and _ask_recursive(Q.invertible(base), assumptions)):
-        return _ask_recursive(Q.real_elements(base), assumptions)
-    return None
-
-@RealElementsPredicate.register(MatMul)
-def _(expr, assumptions):
-    return MatMul_elements(Q.real_elements, Q.real, expr, assumptions)
-
-@RealElementsPredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    return MS_elements(Q.real_elements, expr, assumptions)
-
-@RealElementsPredicate.register(BlockMatrix)
-def _(expr, assumptions):
-    return BM_elements(Q.real_elements, expr, assumptions)
-
-@RealElementsPredicate.register_many(DiagMatrix, DiagonalMatrix)
-def _(expr, assumptions):
-    return _ask_recursive(Q.real_elements(expr.args[0]), assumptions)
-
-
-# ComplexElementsPredicate
-
-@ComplexElementsPredicate.register_many(Determinant, Factorization, HadamardProduct,
-    Inverse, MatAdd, Trace, Transpose)
-def _(expr, assumptions):
-    return test_closed_group(expr, assumptions, Q.complex_elements)
-
-@ComplexElementsPredicate.register(MatPow)
-def _(expr, assumptions):
-    # only for integer powers
-    base, exp = expr.args
-    int_exp = _ask_recursive(Q.integer(exp), assumptions)
-    if not int_exp:
-        return None
-    non_negative = _ask_recursive(~Q.negative(exp), assumptions)
-    if (non_negative or non_negative == False
-                        and _ask_recursive(Q.invertible(base), assumptions)):
-        return _ask_recursive(Q.complex_elements(base), assumptions)
-    return None
-
-@ComplexElementsPredicate.register(MatMul)
-def _(expr, assumptions):
-    return MatMul_elements(Q.complex_elements, Q.complex, expr, assumptions)
-
-@ComplexElementsPredicate.register(MatrixSlice)
-def _(expr, assumptions):
-    return MS_elements(Q.complex_elements, expr, assumptions)
-
-@ComplexElementsPredicate.register(BlockMatrix)
-def _(expr, assumptions):
-    return BM_elements(Q.complex_elements, expr, assumptions)
-
-@ComplexElementsPredicate.register_many(DiagMatrix, DiagonalMatrix)
-def _(expr, assumptions):
-    return _ask_recursive(Q.complex_elements(expr.args[0]), assumptions)
+    if (type(expr) in _REAL_FACTORS
+            and _holds(Q.real_elements(expr.arg), assumptions)):
+        return True
 
 @ComplexElementsPredicate.register(DFT)
 def _(expr, assumptions):
     return True
+
+
+# Numbers computed from a matrix
+
+@PositivePredicate.register(Trace)
+def _(expr, assumptions):
+    if (expr.arg.rows.is_positive
+            and _holds(Q.positive_definite(expr.arg), assumptions)):
+        return True
+
+@PositivePredicate.register(MatrixElement)
+@RealPredicate.register(MatrixElement)
+def _(expr, assumptions):
+    if (expr.i == expr.j
+            and _holds(Q.positive_definite(expr.parent), assumptions)):
+        return True
