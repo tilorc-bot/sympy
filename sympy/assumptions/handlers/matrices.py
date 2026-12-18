@@ -46,9 +46,10 @@ def _at_most_one(n):
 
 
 def _matrices(expr):
-    """The factors of a product, if none of them is a number."""
-    if all(a.is_Matrix for a in expr.args):
-        return expr.args
+    """The matrices of a product, if the numbers in it multiply to 1."""
+    coeff, matrices = expr.as_coeff_matrices()
+    if coeff is S.One:
+        return matrices
     return None
 
 

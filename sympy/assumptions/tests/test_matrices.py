@@ -468,3 +468,10 @@ def test_matrices_without_a_shape():
         for pred in (Q.invertible, Q.singular, Q.diagonal, Q.normal):
             assert _ask_recursive(pred(e)) is None
             assert ask(pred(e)) is None
+
+
+def test_product_with_one():
+    for pred in (Q.symmetric, Q.positive_definite):
+        assert _ask_recursive(pred(MatMul(1, X)), pred(X)) is True
+        assert ask(pred(MatMul(1, X)), pred(X)) is True
+    assert _ask_recursive(Q.symmetric(MatMul(2, X)), Q.symmetric(X)) is True
