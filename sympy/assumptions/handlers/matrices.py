@@ -280,7 +280,8 @@ def _(expr, assumptions):
 def _(expr, assumptions):
     """
     A product of matrices of full rank has full rank if none of them has more
-    rows than columns, or none has more columns than rows.
+    rows than columns, or none has more columns than rows. Otherwise it can
+    be positive definite, as ``A*A.adjoint()``, and so invertible.
     """
     matrices = [a for a in expr.args if a.is_Matrix]
     if (_rank_is_reduced(matrices)
@@ -289,9 +290,11 @@ def _(expr, assumptions):
     if len(matrices) < len(expr.args):
         return None
     differences = [m.rows - m.cols for m in matrices]
-    if ((all(d.is_nonnegative for d in differences)
-            or all(d.is_nonpositive for d in differences))
-            and all(_holds(Q.fullrank(m), assumptions) for m in matrices)):
+    if (all(d.is_nonnegative for d in differences)
+            or all(d.is_nonpositive for d in differences)):
+        if all(_holds(Q.fullrank(m), assumptions) for m in matrices):
+            return True
+    elif _holds(Q.positive_definite(expr), assumptions):
         return True
 
 @FullRankPredicate.register(MatrixSlice)

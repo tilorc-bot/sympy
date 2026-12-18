@@ -504,3 +504,11 @@ def test_orthogonal_times_transpose():
                               Q.orthogonal(X) & Q.orthogonal(Z)) is True
     assert _ask_recursive(Q.positive_definite(X*Z*X.T),
                           Q.orthogonal(X) & Q.orthogonal(Z)) is None
+
+
+def test_fullrank_of_gram_matrix():
+    assert _ask_recursive(Q.fullrank(Y*Y.adjoint()), Q.fullrank(Y)) is True
+    assert _ask_recursive(Q.fullrank(Y*Y.T),
+                          Q.fullrank(Y) & Q.real_elements(Y)) is True
+    assert _ask_recursive(Q.fullrank(Y*Y.T), Q.fullrank(Y)) is None
+    assert _ask_recursive(Q.fullrank(Y.T*Y), Q.fullrank(Y)) is False
