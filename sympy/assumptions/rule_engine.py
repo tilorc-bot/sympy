@@ -653,24 +653,6 @@ def _read_alternatives(clause, numbers):
 
 
 def _symbol_facts(symbol):
-    """
-    The facts of a symbol from its assumptions. Those of a plain symbol
-    follow from the assumptions it was created with and are kept for each set
-    of them.
-    """
-    if type(symbol) not in PLAIN_SYMBOLS:
-        return _stored_facts(symbol)
-    key = symbol._assumptions0
-    facts = _plain_symbol_facts.get(key)
-    if facts is None:
-        facts = _plain_symbol_facts[key] = _stored_facts(symbol)
-    return facts
-
-
-_plain_symbol_facts: dict[tuple, tuple[int, int]] = {}
-
-
-def _stored_facts(symbol):
     true = false = 0
     for name, value in list(symbol._assumptions.items()):
         bit = NumberProver.names.get(name)
