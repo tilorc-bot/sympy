@@ -475,3 +475,14 @@ def test_product_with_one():
         assert _ask_recursive(pred(MatMul(1, X)), pred(X)) is True
         assert ask(pred(MatMul(1, X)), pred(X)) is True
     assert _ask_recursive(Q.symmetric(MatMul(2, X)), Q.symmetric(X)) is True
+
+
+def test_full_slice():
+    for pred in (Q.diagonal, Q.upper_triangular, Q.lower_triangular,
+                 Q.symmetric, Q.orthogonal, Q.unitary, Q.invertible,
+                 Q.positive_definite, Q.fullrank, Q.real_elements,
+                 Q.complex_elements, Q.integer_elements):
+        assert _ask_recursive(pred(X[:, :]), ~pred(X)) is False
+        assert _ask_recursive(pred(X[:, :]), pred(X)) is True
+    assert _ask_recursive(Q.fullrank(Y[:, :]), ~Q.fullrank(Y)) is False
+    assert _ask_recursive(Q.invertible(X[:1, :1]), ~Q.invertible(X)) is None

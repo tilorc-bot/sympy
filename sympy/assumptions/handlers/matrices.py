@@ -102,7 +102,14 @@ for _predicate, _cls in (
 # A slice with the same rows and columns of a matrix, such as A[1:3, 1:3],
 # is symmetric, positive definite or diagonal if the matrix is. It is upper
 # or lower triangular if the rows and columns are also in order. Only the
-# whole matrix is certain to be invertible.
+# whole matrix is certain to be invertible. A slice of all rows and columns
+# has every property that the matrix has, and no other.
+
+def _is_full(expr):
+    return all(start == 0 and step == 1 and (stop - n).is_nonnegative is True
+               for (start, stop, step), n in (
+                   (expr.rowslice, expr.parent.rows),
+                   (expr.colslice, expr.parent.cols)))
 
 def _is_whole(expr):
     start, stop, step = expr.rowslice
@@ -116,6 +123,8 @@ def _in_order(expr):
 def _register_slice(predicate, cls, selected):
     @cls.register(MatrixSlice)
     def _(expr, assumptions):
+        if _is_full(expr):
+            return _ask_recursive(predicate(expr.parent), assumptions)
         if selected(expr) and _holds(predicate(expr.parent), assumptions):
             return True
 
@@ -288,6 +297,8 @@ def _(expr, assumptions):
 @FullRankPredicate.register(MatrixSlice)
 def _(expr, assumptions):
     """Rows, or columns, of an invertible matrix are linearly independent."""
+    if _is_full(expr):
+        return _ask_recursive(Q.fullrank(expr.parent), assumptions)
     rows, cols = expr.parent.shape
     for (start, stop, step), n in ((expr.rowslice, rows), (expr.colslice, cols)):
         if (start == 0 and step == 1 and (stop - n).is_nonnegative
@@ -350,6 +361,8 @@ def _(expr, assumptions):
 
 @DiagonalPredicate.register(MatrixSlice)
 def _(expr, assumptions):
+    if _is_full(expr):
+        return _ask_recursive(Q.diagonal(expr.parent), assumptions)
     if _is_empty_or_1x1(expr):
         return True
     if expr.on_diag and _holds(Q.diagonal(expr.parent), assumptions):
@@ -361,6 +374,8 @@ def _(expr, assumptions):
 def _register_elements(predicate, cls):
     @cls.register(MatrixSlice)
     def _(expr, assumptions):
+        if _is_full(expr):
+            return _ask_recursive(predicate(expr.parent), assumptions)
         if _holds(predicate(expr.parent), assumptions):
             return True
 
