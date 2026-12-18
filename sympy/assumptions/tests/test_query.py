@@ -2991,6 +2991,15 @@ def test_numbers_which_cannot_be_evaluated():
     assert _ask_recursive(Q.composite(Add(2, -1, evaluate=False))) is False
 
 
+def test_numbers_which_are_not_integers_or_not_real():
+    assert _ask_recursive(Q.integer(exp(2))) is False
+    assert _ask_recursive(Q.integer(exp(k)), Q.integer(k) & Q.positive(k)) is False
+    assert _ask_recursive(Q.integer(exp(1 + I))) is False
+    assert _ask_recursive(Q.even(pi**k), Q.integer(k) & Q.positive(k)) is False
+    assert _ask_recursive(Q.real(acot(1 + I))) is False
+    assert _ask_recursive(Q.real(acot(x)), Q.imaginary(x)) is False
+
+
 def test_functions_of_a_vector():
     N = CoordSys3D('N')
     assert ask(Q.rational(log(N.i))) is None
