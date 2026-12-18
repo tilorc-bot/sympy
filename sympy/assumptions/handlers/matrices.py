@@ -331,11 +331,15 @@ def _(expr, assumptions):
     The product is positive definite if it is congruent to a positive
     definite matrix, as ``A.T*B*A`` with real ``A`` of full column rank, or
     if its factors are positive definite and commute, being powers of one
-    matrix or diagonal.
+    matrix or diagonal. It is the identity if it is ``A.T*A`` or ``A*A.T``
+    with orthogonal ``A``, or nested products of such.
     """
     matrices = _matrices(expr)
     if matrices is None:
         return None
+    if 2*_outer_pairs(matrices, lambda a, b: a == b.T and _holds(
+            Q.orthogonal(b), assumptions)) == len(matrices):
+        return True
     i = _outer_pairs(matrices, lambda a, b: _congruent(a, b, assumptions))
     middle = matrices[i:len(matrices) - i]
     if not middle:

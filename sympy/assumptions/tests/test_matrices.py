@@ -496,3 +496,11 @@ def test_inverse_and_negative_both_ways():
         assert _ask_recursive(pred(-X), ~pred(X)) is False
         assert _ask_recursive(pred(-X), pred(X)) is True
     assert _ask_recursive(Q.integer_elements(2*X), ~Q.integer_elements(X)) is None
+
+
+def test_orthogonal_times_transpose():
+    for e in (X*X.T, X.T*X, X*Z*Z.T*X.T):
+        assert _ask_recursive(Q.positive_definite(e),
+                              Q.orthogonal(X) & Q.orthogonal(Z)) is True
+    assert _ask_recursive(Q.positive_definite(X*Z*X.T),
+                          Q.orthogonal(X) & Q.orthogonal(Z)) is None
