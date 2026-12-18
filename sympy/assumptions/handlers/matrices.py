@@ -15,7 +15,9 @@ from sympy.matrices.expressions.blockmatrix import reblock_2x2
 from sympy.matrices.expressions.factorizations import (Factorization, LofLU,
     QofQR, RofQR, SofSVD, UofLU, UofSVD, VofSVD)
 from sympy.matrices.expressions.fourier import DFT
-from sympy.matrices.expressions.matexpr import MatrixElement
+from sympy.matrices.expressions.matexpr import MatrixElement, MatrixExpr
+from sympy.matrices.expressions.special import (GenericIdentity,
+    GenericZeroMatrix)
 from sympy.core.logic import fuzzy_and, fuzzy_not, fuzzy_or
 from sympy.core.singleton import S
 
@@ -35,6 +37,17 @@ __all__ = [
     'IntegerElementsPredicate', 'RealElementsPredicate',
     'ComplexElementsPredicate',
 ]
+
+
+# SquarePredicate
+
+@SquarePredicate.register(MatrixExpr)
+def _(expr, assumptions):
+    if isinstance(expr, (GenericIdentity, GenericZeroMatrix)):
+        # These have no shape.
+        return None
+    rows, cols = expr.shape
+    return rows == cols or S(rows - cols).expand().is_zero is True
 
 
 def _holds(proposition, assumptions):

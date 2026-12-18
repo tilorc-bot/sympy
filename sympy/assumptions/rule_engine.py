@@ -10,10 +10,10 @@ The rules are the tables of ``number_rules_generated`` and
 the index of an argument and the predicates which it must have, as the bits of
 integers.
 
-Numbers and matrices have different predicates, and each kind has its own
-prover, ``NumberProver`` and ``MatrixProver``. They share the search, which is
-in ``Prover``, and only ask each other about the few rules which connect a
-matrix and a number.
+Numbers and matrices have different predicates. Each kind has its own tables,
+``NUMBERS`` and ``MATRICES``, and during a query its own ``Prover``. The search
+is the same for both, and the two provers only ask each other about the few
+rules which connect a matrix and a number.
 
 What is found out about an expression is kept in its ``Facts`` for as long as
 the query lasts, together with what it implies, so nothing is proved twice. A
@@ -38,7 +38,6 @@ from sympy.assumptions import number_rules_generated as number_tables
 from sympy.assumptions.ask import Q
 from sympy.assumptions.assume import AppliedPredicate, Predicate, steps_cache
 from sympy.assumptions.cnf import CNF
-from sympy.assumptions.matrix_rules_generated import SQUARE
 from sympy.assumptions.number_rules_generated import (ACROSS, COMMUTATIVE,
     CONSTANTS, COUNT, TERMS, WHEN, ZERO)
 from sympy.assumptions.relation.binrel import AppliedBinaryRelation
@@ -63,7 +62,7 @@ from sympy.multipledispatch import MDNotImplementedError
 
 
 # Kinds of steps which are not in the generated tables
-HANDLER, OLD_ASSUMPTION, SHAPE = 3, 4, 5
+HANDLER, OLD_ASSUMPTION = 3, 4
 
 COMPARE = {Q.gt: gt, Q.ge: ge, Q.lt: lt, Q.le: le}
 
@@ -74,6 +73,13 @@ SHAPELESS = (GenericIdentity, GenericZeroMatrix)
 PLAIN_SYMBOLS = (Symbol, Dummy, Wild)
 
 ATOMIC_NUMBERS = (Number, NumberSymbol, ImaginaryUnit, ComplexInfinity)
+
+# The predicates which are known of a number such as 3 or pi.
+NUMBER_ASSUMPTIONS = (
+    'positive', 'negative', 'zero', 'real', 'imaginary', 'complex',
+    'algebraic', 'transcendental', 'integer', 'rational', 'irrational',
+    'even', 'odd', 'finite', 'infinite', 'extended_real',
+    'extended_positive', 'extended_negative', 'commutative')
 
 
 class Facts:
@@ -90,21 +96,244 @@ class Facts:
         self.tried = 0
 
 
+class Kind:
+    """
+    Numbers, or matrices: the tables of the predicates of the kind, and what
+    to try in order to decide them for the expressions of a class.
+
+    Parameters
+    ==========
+
+    tables : module
+        The generated tables of the predicates.
+
+    rules : dict
+        For each class, the steps from its rules for each predicate.
+
+    general : type
+        The class of what holds for any expression of the kind. Its
+        superclasses are of another kind.
+
+    read : function
+        Gives the arguments of an expression, the class whose rules it has
+        if they are not those of its own class, and the predicates which are
+        true and which are false of it from the start.
+
+    not_for : type, optional
+        Expressions for which the rules of ``general`` are not used.
+
+    old_assumptions : tuple of str, optional
+        The predicates of an expression which are looked up as
+        ``expr.is_<name>`` if no class below ``Expr`` has a handler or rules
+        for them.
+
+    passed_on : dict, optional
+        The predicates of some classes which are decided as for a class
+        without rules and then by the rules of the class.
+    """
+
+    def __init__(self, tables, rules, general, read, not_for=(),
+                 old_assumptions=(), passed_on=None):
+        self.bits = {pred: 1 << i for i, pred in enumerate(tables.PREDICATES)}
+        self.names = {pred.name: bit for pred, bit in self.bits.items()}
+        self.implied_by_true = tables.IMPLIED_BY_TRUE
+        self.implied_by_false = tables.IMPLIED_BY_FALSE
+        self.deduced = tables.DEDUCED
+        self.rules = rules
+        self.general = general
+        self.read = read
+        self.not_for = not_for
+        self.old_assumptions = old_assumptions
+        self.passed_on = passed_on or {}
+
+    def implied(self, bit, value):
+        """What follows from the predicate being true, or false."""
+        return (self.implied_by_true if value else self.implied_by_false)[bit]
+
+    def steps_for(self, expr_class, rules_of=None):
+        """
+        For each predicate, what to try in order to decide it for expressions
+        of the class. The rules of ``rules_of``, if it is given, take the
+        place of those of the class itself.
+        """
+        by_kind = steps_cache.get(expr_class)
+        if by_kind is None:
+            by_kind = steps_cache[expr_class] = {}
+        steps = by_kind.get((self, rules_of))
+        if steps is None:
+            steps = {}
+            for pred, bit in self.bits.items():
+                found = (self.specific_steps(pred, bit, expr_class,
+                                             rules_of or expr_class)
+                         + self.general_steps(pred, bit, expr_class))
+                if found:
+                    steps[bit] = tuple(found)
+            by_kind[self, rules_of] = steps
+        return steps
+
+    def specific_steps(self, pred, bit, expr_class, rules_of, start=0,
+                       declined=()):
+        """
+        The handler and the rules of the most specific class which has either
+        for the predicate, with the rules of ``rules_of`` for the class itself.
+        The handler is the one which the dispatcher of the predicate chooses.
+        Above ``Expr`` there are no rules, and ``expr.is_<name>`` is looked up
+        before the handler.
+
+        If the handler raises ``MDNotImplementedError``, what the next class
+        would have had is tried: the classes from ``start`` in the MRO,
+        without the handlers of the classes in ``declined``. For the
+        predicates in ``passed_on``, that comes before the rules of the class.
+        """
+        chosen = next((c for c, in pred.handler.ordering
+                       if issubclass(expr_class, c) and c is not self.general
+                       and c not in declined), None)
+
+        def handler(c):
+            passed_to = self.specific_steps(pred, bit, expr_class, rules_of, i,
+                                            declined + (c,))
+            return (HANDLER, pred.handler.funcs[c,], tuple(passed_to))
+
+        steps = []
+        i = start
+        for c in expr_class.__mro__[start:]:
+            if c is self.general or (chosen is not None
+                                     and not issubclass(c, chosen)):
+                break
+            i += 1
+            if c is Expr and c is not chosen:
+                steps += self.old_assumption(expr_class, pred)
+            rules = self.class_rules(c, bit, expr_class, rules_of)
+            if c is chosen:
+                return steps + [handler(c)] + rules
+            if rules and pred.name in self.passed_on.get(c, ()):
+                return steps + self.specific_steps(
+                    pred, bit, expr_class, rules_of, i, declined) + rules
+            if rules:
+                return steps + rules
+        if chosen is not None:
+            steps.append(handler(chosen))
+        return steps
+
+    def class_rules(self, c, bit, expr_class, rules_of):
+        """
+        The rules of the class ``c`` for expressions of ``expr_class``. A
+        matrix without a shape has no arguments. Of the rules of its
+        superclass, only those about the matrix itself apply to it.
+        """
+        rules = list(self.rules.get(rules_of if c is expr_class else c, {})
+                     .get(bit, ()))
+        if issubclass(expr_class, SHAPELESS):
+            return [rule for rule in rules if rule[0] == WHEN
+                    and all(p[0] == -1 for p in rule[1] + rule[2])]
+        return rules
+
+    def general_steps(self, pred, bit, expr_class):
+        """What holds for any expression of the kind, last."""
+        if (not issubclass(expr_class, self.general)
+                or issubclass(expr_class, self.not_for)):
+            return []
+        handler = pred.handler.funcs.get((self.general,))
+        steps = [] if handler is None else [(HANDLER, handler, ())]
+        return steps + list(self.rules.get(self.general, {}).get(bit, ()))
+
+    def old_assumption(self, expr_class, pred):
+        """
+        The lookup of ``expr.is_<name>``. That of a plain symbol is already in
+        its facts, and a subclass of Symbol can say more of itself in
+        is_<name> than its assumptions.
+        """
+        name = pred.name
+        if ((name in self.old_assumptions or issubclass(expr_class, Symbol))
+                and expr_class not in PLAIN_SYMBOLS
+                and hasattr(expr_class, 'is_' + name)):
+            return [(OLD_ASSUMPTION, 'is_' + name)]
+        return []
+
+
+def _read_number(expr):
+    cls = type(expr)
+    if issubclass(cls, Symbol):
+        return expr.args, None, *_symbol_facts(expr)
+    if issubclass(cls, ATOMIC_NUMBERS):
+        return expr.args, None, *_number_facts(expr)
+    if cls is Pow and isinstance(expr.args[0], Exp1):
+        return expr.args[1:], exp, 0, 0
+    return expr.args, None, 0, 0
+
+
+def _read_matrix(expr):
+    """
+    A product of matrices with a number, such as ``2*A*B``, has the
+    arguments ``2`` and ``A*B``, and the rules for ``Mul`` instead of
+    those for ``MatMul``.
+    """
+    args = expr.args
+    if isinstance(expr, MatMul):
+        matrices = tuple([a for a in args if a.is_Matrix])
+        if len(matrices) < len(args):
+            coeff = Mul(*[a for a in args if not a.is_Matrix])
+            if coeff is not S.One:
+                product = (matrices[0] if len(matrices) == 1
+                           else MatMul(*matrices))
+                return (coeff, product), Mul, 0, 0
+        args = matrices
+    return args, None, 0, 0
+
+
+def _symbol_facts(symbol):
+    true = false = 0
+    for name, value in list(symbol._assumptions.items()):
+        bit = NUMBERS.names.get(name)
+        if bit is not None and value is not None:
+            t, f = NUMBERS.implied(bit, value)
+            true |= t
+            false |= f
+    return true, false
+
+
+@cacheit
+def _number_facts(number):
+    if isinstance(number, NaN):
+        return COMMUTATIVE, 0
+    true = false = 0
+    for name in NUMBER_ASSUMPTIONS:
+        value = getattr(number, 'is_' + name)
+        if value is not None:
+            t, f = NUMBERS.implied(NUMBERS.names[name], value)
+            true |= t
+            false |= f
+    return true, false
+
+
+# The rules about predicates of the same object, which are those of
+# ``object``, are not used for a matrix.
+NUMBERS = Kind(
+    number_tables, {**number_tables.RULES, **matrix_tables.SCALAR_RULES},
+    general=object, read=_read_number, not_for=MatrixExpr,
+    old_assumptions=(
+        'positive', 'negative', 'zero', 'nonzero', 'nonnegative',
+        'nonpositive', 'real', 'imaginary', 'complex', 'integer', 'rational',
+        'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite'),
+    # is_<name> and the handler of Basic decide more of these than the rules,
+    # and is_<name> is cached between queries.
+    passed_on={
+        Add: ('zero', 'nonnegative', 'nonpositive', 'odd'),
+        Mul: ('odd',),
+        Pow: ('zero', 'odd', 'transcendental'),
+        acot: ('negative',),
+        exp: ('negative',),
+    })
+
+MATRICES = Kind(matrix_tables, matrix_tables.RULES, general=MatrixExpr,
+                read=_read_matrix)
+
+
 class Prover:
-    """
-    Decides the predicates of one kind, during one query.
+    """Decides the predicates of one kind, during one query."""
 
-    Subclasses have the tables of their kind as class attributes.
-    """
-
-    #: The class of what holds for any expression of the kind. Its
-    #: superclasses are of another kind.
-    general: type
-    #: The predicates of some classes which are decided as for a class
-    #: without rules and then by the rules of the class.
-    passed_on: dict[type, tuple[str, ...]] = {}
-
-    def __init__(self, query, assumed):
+    def __init__(self, kind, query, assumed):
+        self.kind = kind
         self.query = query
         self.assumed = assumed
         self.facts = {}
@@ -112,16 +341,17 @@ class Prover:
     def facts_of(self, expr):
         facts = self.facts.get(expr)
         if facts is None:
-            facts = self.facts[expr] = self.new_facts(expr)
+            kind = self.kind
+            args, rules_of, t, f = kind.read(expr)
+            true, false = self.assumed.get(expr, (0, 0))
+            # The assumptions of the query take precedence.
+            facts = self.facts[expr] = Facts(
+                expr, args, kind.steps_for(type(expr), rules_of),
+                true | t & ~false, false | f & ~true)
         return facts
 
-    @classmethod
-    def implied(cls, bit, value):
-        """What follows from the predicate being true, or false."""
-        return (cls.implied_by_true if value else cls.implied_by_false)[bit]
-
     def learn(self, facts, bit, value):
-        true, false = self.implied(bit, value)
+        true, false = self.kind.implied(bit, value)
         facts.true |= true
         facts.false |= false
 
@@ -136,7 +366,7 @@ class Prover:
         facts.tried |= bit
 
         if facts.true | facts.false:
-            for true, false, value in self.deduced.get(bit, ()):
+            for true, false, value in self.kind.deduced.get(bit, ()):
                 if facts.true & true == true and facts.false & false == false:
                     self.learn(facts, bit, value)
                     return value
@@ -173,12 +403,11 @@ class Prover:
                     self.learn(facts, bit, value)
             elif kind == ACROSS:
                 _, premises, _, conclusion, across = step
-                if (self.other()._hold_for(across, facts.args)
+                other = self.query.other(self.kind)
+                if (other._hold_for(across, facts.args)
                         and self._hold(premises, facts)):
                     facts.true |= conclusion[0]
                     facts.false |= conclusion[1]
-            else:
-                self.evaluate(bit, facts)
             # Also if the rule does not apply, since trying its premises can
             # have decided the predicate.
             if facts.true & bit:
@@ -237,261 +466,10 @@ class Prover:
             facts.false |= false
 
     def _equalities_hold(self, equalities, facts):
-        return all(self._equals(facts.args[index] if index >= 0 else facts.expr,
-                                CONSTANTS[constant]) is value
-                   for index, constant, value in equalities)
-
-    @classmethod
-    def steps_for(cls, expr_class, rules_of=None):
-        """
-        For each predicate, what to try in order to decide it for expressions
-        of the class. The rules of ``rules_of``, if it is given, take the
-        place of those of the class itself.
-        """
-        by_prover = steps_cache.get(expr_class)
-        if by_prover is None:
-            by_prover = steps_cache[expr_class] = {}
-        steps = by_prover.get((cls, rules_of))
-        if steps is None:
-            steps = {}
-            for pred, bit in cls.bits.items():
-                found = (cls.specific_steps(pred, bit, expr_class,
-                                            rules_of or expr_class)
-                         + cls.general_steps(pred, bit, expr_class))
-                if found:
-                    steps[bit] = tuple(found)
-            by_prover[cls, rules_of] = steps
-        return steps
-
-    @classmethod
-    def specific_steps(cls, pred, bit, expr_class, rules_of, start=0,
-                       declined=()):
-        """
-        The handler and the rules of the most specific class which has either
-        for the predicate, with the rules of ``rules_of`` for the class itself.
-        The handler is the one which the dispatcher of the predicate chooses.
-        Above ``Expr`` there are no rules, and ``expr.is_<name>`` is looked up
-        before the handler.
-
-        If the handler raises ``MDNotImplementedError``, what the next class
-        would have had is tried: the classes from ``start`` in the MRO,
-        without the handlers of the classes in ``declined``. For the
-        predicates in ``passed_on``, that comes before the rules of the class.
-        """
-        chosen = next((c for c, in pred.handler.ordering
-                       if issubclass(expr_class, c) and c is not cls.general
-                       and c not in declined), None)
-
-        def handler(c):
-            passed_to = cls.specific_steps(pred, bit, expr_class, rules_of, i,
-                                           declined + (c,))
-            return (HANDLER, pred.handler.funcs[c,], tuple(passed_to))
-
-        steps = []
-        i = start
-        for c in expr_class.__mro__[start:]:
-            if c is cls.general or (chosen is not None
-                                    and not issubclass(c, chosen)):
-                break
-            i += 1
-            if c is Expr and c is not chosen:
-                steps += cls.old_assumption(expr_class, pred)
-            rules = cls.class_rules(c, bit, expr_class, rules_of)
-            if c is chosen:
-                return steps + [handler(c)] + rules
-            if rules and pred.name in cls.passed_on.get(c, ()):
-                return steps + cls.specific_steps(
-                    pred, bit, expr_class, rules_of, i, declined) + rules
-            if rules:
-                return steps + rules
-        if chosen is not None:
-            steps.append(handler(chosen))
-        return steps
-
-    @classmethod
-    def class_rules(cls, c, bit, expr_class, rules_of):
-        """The rules of the class ``c`` for expressions of ``expr_class``."""
-        return list(cls.rules.get(rules_of if c is expr_class else c, {})
-                    .get(bit, ()))
-
-    @classmethod
-    def general_steps(cls, pred, bit, expr_class):
-        """What holds for any expression of the kind, last."""
-        handler = pred.handler.funcs.get((cls.general,))
-        steps = [] if handler is None else [(HANDLER, handler, ())]
-        return steps + list(cls.rules.get(cls.general, {}).get(bit, ()))
-
-    @classmethod
-    def old_assumption(cls, expr_class, pred):
-        return []
-
-
-class NumberProver(Prover):
-    """Decides predicates of numbers, such as ``Q.positive``."""
-
-    bits = {pred: 1 << i for i, pred in enumerate(number_tables.PREDICATES)}
-    names = {pred.name: bit for pred, bit in bits.items()}
-    implied_by_true = number_tables.IMPLIED_BY_TRUE
-    implied_by_false = number_tables.IMPLIED_BY_FALSE
-    deduced = number_tables.DEDUCED
-    rules = {**number_tables.RULES, **matrix_tables.SCALAR_RULES}
-    general = object
-
-    # The predicates of an expression which are looked up as
-    # ``expr.is_<name>`` if no class below Expr has a handler or rules for
-    # them.
-    old_assumptions = (
-        'positive', 'negative', 'zero', 'nonzero', 'nonnegative',
-        'nonpositive', 'real', 'imaginary', 'complex', 'integer', 'rational',
-        'irrational', 'transcendental', 'even', 'odd', 'prime', 'composite')
-
-    # Those which have rules for these classes, but are first decided as
-    # for a class without rules, by is_<name> and the handler of Basic. These
-    # decide more of them than the rules, and is_<name> is cached between
-    # queries.
-    passed_on = {
-        Add: ('zero', 'nonnegative', 'nonpositive', 'odd'),
-        Mul: ('odd',),
-        Pow: ('zero', 'odd', 'transcendental'),
-        acot: ('negative',),
-        exp: ('negative',),
-    }
-
-    # Those which are known of a number such as 3 or pi.
-    number_assumptions = (
-        'positive', 'negative', 'zero', 'real', 'imaginary', 'complex',
-        'algebraic', 'transcendental', 'integer', 'rational', 'irrational',
-        'even', 'odd', 'finite', 'infinite', 'extended_real',
-        'extended_positive', 'extended_negative', 'commutative')
-
-    def other(self):
-        return self.query.matrices
-
-    def new_facts(self, expr):
-        true, false = self.assumed.get(expr, (0, 0))
-        cls = type(expr)
-        if issubclass(cls, Symbol):
-            t, f = _symbol_facts(expr)
-        elif issubclass(cls, ATOMIC_NUMBERS):
-            t, f = _number_facts(expr)
-        elif cls is Pow and isinstance(expr.args[0], Exp1):
-            return Facts(expr, expr.args[1:], self.steps_for(Pow, exp), true,
-                         false)
-        else:
-            return Facts(expr, expr.args, self.steps_for(cls), true, false)
-        # The assumptions of the query take precedence.
-        return Facts(expr, expr.args, self.steps_for(cls),
-                     true | t & ~false, false | f & ~true)
-
-    @classmethod
-    def general_steps(cls, pred, bit, expr_class):
-        """
-        Last come the rules about predicates of the same object, which are
-        not used for a matrix.
-        """
-        if issubclass(expr_class, MatrixExpr):
-            return []
-        return super().general_steps(pred, bit, expr_class)
-
-    @classmethod
-    def old_assumption(cls, expr_class, pred):
-        """
-        The lookup of ``expr.is_<name>``. That of a plain symbol is already in
-        its facts, and a subclass of Symbol can say more of itself in
-        is_<name> than its assumptions.
-        """
-        name = pred.name
-        if ((name in cls.old_assumptions or issubclass(expr_class, Symbol))
-                and expr_class not in PLAIN_SYMBOLS
-                and hasattr(expr_class, 'is_' + name)):
-            return [(OLD_ASSUMPTION, 'is_' + name)]
-        return []
-
-    def _equals(self, expr, number):
-        """
-        Whether ``expr`` is equal to a rational number. A number is not
-        evaluated, since evaluating one such as a divergent sum raises.
-        """
-        if isinstance(expr, Number):
-            return (expr - number).is_zero
-        for relation, other in self.query.compared.get(expr, ()):
-            if relation == Q.eq:
-                return (other - number).is_zero
-            if relation == Q.ne:
-                if (other - number).is_zero:
-                    return False
-            elif relation not in COMPARE:
-                continue
-            elif other.is_extended_real and not COMPARE[relation](number, other):
-                return False
-        facts, other = self.facts_of(expr), self.facts_of(number)
-        if facts.true & other.false or facts.false & other.true:
-            return False
-        if expr.is_number:
-            return (expr - number).is_zero
-        return None
-
-
-class MatrixProver(Prover):
-    """Decides predicates of matrices, such as ``Q.invertible``."""
-
-    bits = {pred: 1 << i for i, pred in enumerate(matrix_tables.PREDICATES)}
-    implied_by_true = matrix_tables.IMPLIED_BY_TRUE
-    implied_by_false = matrix_tables.IMPLIED_BY_FALSE
-    deduced = matrix_tables.DEDUCED
-    rules = matrix_tables.RULES
-    general = MatrixExpr
-
-    def other(self):
-        return self.query.numbers
-
-    def new_facts(self, expr):
-        """
-        A product of matrices with a number, such as ``2*A*B``, has the
-        arguments ``2`` and ``A*B``, and the rules for ``Mul`` instead of
-        those for ``MatMul``.
-        """
-        true, false = self.assumed.get(expr, (0, 0))
-        cls = type(expr)
-        args = expr.args
-        if issubclass(cls, MatMul):
-            matrices = tuple([a for a in args if a.is_Matrix])
-            if len(matrices) < len(args):
-                coeff = Mul(*[a for a in args if not a.is_Matrix])
-                if coeff is not S.One:
-                    product = (matrices[0] if len(matrices) == 1
-                               else MatMul(*matrices))
-                    return Facts(expr, (coeff, product),
-                                 self.steps_for(cls, Mul), true, false)
-            args = matrices
-        return Facts(expr, args, self.steps_for(cls), true, false)
-
-    @classmethod
-    def class_rules(cls, c, bit, expr_class, rules_of):
-        """
-        A matrix without a shape has no arguments. Of the rules of its
-        superclass, only those about the matrix itself apply to it.
-        """
-        rules = super().class_rules(c, bit, expr_class, rules_of)
-        if issubclass(expr_class, SHAPELESS):
-            return [rule for rule in rules if rule[0] == WHEN
-                    and all(p[0] == -1 for p in rule[1] + rule[2])]
-        return rules
-
-    @classmethod
-    def general_steps(cls, pred, bit, expr_class):
-        """Whether a matrix expression is square is seen from its shape."""
-        if not issubclass(expr_class, MatrixExpr):
-            return []
-        steps = super().general_steps(pred, bit, expr_class)
-        if bit == SQUARE and not issubclass(expr_class, SHAPELESS):
-            steps.append((SHAPE,))
-        return steps
-
-    def evaluate(self, bit, facts):
-        rows, cols = facts.expr.shape
-        self.learn(facts, SQUARE,
-                   rows == cols or S(rows - cols).expand().is_zero is True)
+        return all(
+            self.query.equals(facts.args[index] if index >= 0 else facts.expr,
+                              CONSTANTS[constant]) is value
+            for index, constant, value in equalities)
 
 
 class Query:
@@ -509,22 +487,26 @@ class Query:
     @property
     def numbers(self):
         if self._numbers is None:
-            self._numbers = NumberProver(self, self.assumed_numbers)
+            self._numbers = Prover(NUMBERS, self, self.assumed_numbers)
         return self._numbers
 
     @property
     def matrices(self):
         if self._matrices is None:
-            self._matrices = MatrixProver(self, self.assumed_matrices)
+            self._matrices = Prover(MATRICES, self, self.assumed_matrices)
         return self._matrices
+
+    def other(self, kind):
+        """The prover of the other kind."""
+        return self.matrices if kind is NUMBERS else self.numbers
 
     def decide(self, pred, args):
         """Decide a predicate of the arguments."""
         if len(args) == 1:
-            bit = NumberProver.bits.get(pred)
+            bit = NUMBERS.bits.get(pred)
             if bit is not None:
                 return self.numbers.ask(bit, self.numbers.facts_of(args[0]))
-            bit = MatrixProver.bits.get(pred)
+            bit = MATRICES.bits.get(pred)
             if bit is not None:
                 return self.matrices.ask(bit, self.matrices.facts_of(args[0]))
             if pred == Q.is_true and not args[0].is_Symbol:
@@ -539,6 +521,31 @@ class Query:
                 value = proposition._eval_ask(self.assumptions)
             self.others[proposition] = None if value is None else bool(value)
         return self.others[proposition]
+
+    def equals(self, expr, number):
+        """
+        Whether ``expr`` is equal to a rational number. A number is not
+        evaluated, since evaluating one such as a divergent sum raises.
+        """
+        if isinstance(expr, Number):
+            return (expr - number).is_zero
+        for relation, other in self.compared.get(expr, ()):
+            if relation == Q.eq:
+                return (other - number).is_zero
+            if relation == Q.ne:
+                if (other - number).is_zero:
+                    return False
+            elif relation not in COMPARE:
+                continue
+            elif other.is_extended_real and not COMPARE[relation](number, other):
+                return False
+        numbers = self.numbers
+        facts, other = numbers.facts_of(expr), numbers.facts_of(number)
+        if facts.true & other.false or facts.false & other.true:
+            return False
+        if expr.is_number:
+            return (expr - number).is_zero
+        return None
 
     def prove(self, proposition):
         """Decide a proposition, which may be built from several predicates."""
@@ -620,12 +627,12 @@ def _read_assumptions(assumptions):
         if not isinstance(atom, AppliedPredicate):
             continue
         pred, args = atom.function, atom.arguments
-        if len(args) == 1 and (pred in NumberProver.bits
-                               or pred in MatrixProver.bits):
-            for prover, assumed in ((NumberProver, numbers), (MatrixProver, matrices)):
-                bit = prover.bits.get(pred)
+        if len(args) == 1 and (pred in NUMBERS.bits
+                               or pred in MATRICES.bits):
+            for kind, assumed in ((NUMBERS, numbers), (MATRICES, matrices)):
+                bit = kind.bits.get(pred)
                 if bit is not None:
-                    t, f = prover.implied(bit, value)
+                    t, f = kind.implied(bit, value)
                     true, false = assumed.get(args[0], (0, 0))
                     assumed[args[0]] = (true | t, false | f)
         elif not isinstance(atom, AppliedBinaryRelation):
@@ -657,43 +664,18 @@ def _read_alternatives(clause, numbers):
     atoms = [literal.lit for literal in clause]
     # An empty clause is false: the assumptions contradict each other.
     if not atoms or not all(isinstance(atom, AppliedPredicate)
-               and atom.function in NumberProver.bits
+               and atom.function in NUMBERS.bits
                and atom.arguments == atoms[0].arguments for atom in atoms):
         return
     true = false = ~0
     for literal in clause:
-        t, f = NumberProver.implied(
-            NumberProver.bits[literal.lit.function], not literal.is_Not)
+        t, f = NUMBERS.implied(
+            NUMBERS.bits[literal.lit.function], not literal.is_Not)
         true &= t
         false &= f
     expr, = atoms[0].arguments
     t, f = numbers.get(expr, (0, 0))
     numbers[expr] = (t | true, f | false)
-
-
-def _symbol_facts(symbol):
-    true = false = 0
-    for name, value in list(symbol._assumptions.items()):
-        bit = NumberProver.names.get(name)
-        if bit is not None and value is not None:
-            t, f = NumberProver.implied(bit, value)
-            true |= t
-            false |= f
-    return true, false
-
-
-@cacheit
-def _number_facts(number):
-    if isinstance(number, NaN):
-        return COMMUTATIVE, 0
-    true = false = 0
-    for name in NumberProver.number_assumptions:
-        value = getattr(number, 'is_' + name)
-        if value is not None:
-            t, f = NumberProver.implied(NumberProver.names[name], value)
-            true |= t
-            false |= f
-    return true, false
 
 
 # The query which is being answered. Handlers get the assumptions as an argument
