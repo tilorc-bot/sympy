@@ -893,13 +893,15 @@ def _choose_2x2_inversion_formula(A, B, C, D):
     D_inv = ask(Q.invertible(D))
     if D_inv == True:
         return 'D'
-    # Otherwise try to find a matrix that isn't known to be non-invertible.
-    # A zero matrix is only invertible if it is empty.
-    for name, block, invertible in (
-            ('A', A, A_inv), ('B', B, B_inv), ('C', C, C_inv), ('D', D, D_inv)):
-        if invertible != False and not (
-                block.is_ZeroMatrix and block.rows.is_zero is not True):
-            return name
+    # Otherwise try to find a matrix that isn't known to be non-invertible
+    if A_inv != False:
+        return 'A'
+    if B_inv != False:
+        return 'B'
+    if C_inv != False:
+        return 'C'
+    if D_inv != False:
+        return 'D'
     return None
 
 

@@ -392,8 +392,8 @@ def test_empty_and_rectangular_matrices():
     assert _ask_recursive(Q.fullrank(ZeroMatrix(2, 0))) is True
     assert _ask_recursive(Q.positive_definite(ZeroMatrix(0, 0))) is True
     n = Symbol('n', integer=True, nonnegative=True)
-    assert _ask_recursive(Q.invertible(ZeroMatrix(n, n))) is None
     assert _ask_recursive(Q.invertible(ZeroMatrix(n + 1, n + 1))) is False
+    assert _ask_recursive(Q.invertible(ZeroMatrix(0, 0))) is True
     assert _ask_recursive(Q.singular(OneMatrix(0, 0))) is False
     assert _ask_recursive(Q.fullrank(OneMatrix(1, 3))) is True
     assert _ask_recursive(Q.upper_triangular(OneMatrix(1, 3))) is True

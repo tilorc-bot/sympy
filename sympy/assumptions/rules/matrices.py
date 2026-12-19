@@ -135,7 +135,6 @@ rules += [
     Rule(Q.diagonal(ONE)),
     Rule(Q.symmetric(ONE)),
     Rule(~Q.fullrank(ZERO), Q.positive(y), Q.positive(z)),
-    Rule(~Q.invertible(ZERO), Q.positive(y)),
     Rule(~Q.positive_definite(ZERO), Q.positive(y)),
     Rule(Q.fullrank(ZERO), Q.zero(y)),
     Rule(Q.fullrank(ZERO), Q.zero(z)),

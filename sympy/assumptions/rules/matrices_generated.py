@@ -258,16 +258,15 @@ R99 = (WHEN, ((0, 0, UPPER_TRIANGULAR, ((UPPER_TRIANGULAR, False), )), ), (), C1
 R100 = (ACROSS, (), (), C5, ((0, POSITIVE, 0, ((POSITIVE, True), )), (1, POSITIVE, 0, ((POSITIVE, True), )), ))
 R101 = (ACROSS, (), (), C4, ((0, ZERO, 0, ((ZERO, True), )), ))
 R102 = (ACROSS, (), (), C4, ((1, ZERO, 0, ((ZERO, True), )), ))
-R103 = (ACROSS, (), (), C1, ((0, POSITIVE, 0, ((POSITIVE, True), )), ))
-R104 = (ACROSS, (), (), C0, ((0, ZERO, 0, ((ZERO, True), )), (1, ZERO, 0, ((ZERO, True), )), ))
-R105 = (ACROSS, (), (), C21, ((0, POSITIVE, 0, ((POSITIVE, True), )), ))
-R106 = (ACROSS, (), (), C15, ((0, ZERO, 0, ((ZERO, True), )), (1, ZERO, 0, ((ZERO, True), )), ))
-R107 = (ACROSS, (), (), C25, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ))
-R108 = (ACROSS, (), (), C26, ((0, REAL_ELEMENTS, 0, ((REAL_ELEMENTS, True), )), ))
-R109 = (ACROSS, (), (), C27, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ))
-R110 = (ACROSS, (), (), C28, ((0, INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), ))
-R111 = (ACROSS, (), (), C29, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ))
-R112 = (ACROSS, (), (), C30, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ))
+R103 = (ACROSS, (), (), C21, ((0, POSITIVE, 0, ((POSITIVE, True), )), ))
+R104 = (ACROSS, (), (), C15, ((0, ZERO, 0, ((ZERO, True), )), (1, ZERO, 0, ((ZERO, True), )), ))
+R105 = (ACROSS, (), (), C0, ((0, ZERO, 0, ((ZERO, True), )), (1, ZERO, 0, ((ZERO, True), )), ))
+R106 = (ACROSS, (), (), C25, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ))
+R107 = (ACROSS, (), (), C26, ((0, REAL_ELEMENTS, 0, ((REAL_ELEMENTS, True), )), ))
+R108 = (ACROSS, (), (), C27, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ))
+R109 = (ACROSS, (), (), C28, ((0, INTEGER_ELEMENTS, 0, ((INTEGER_ELEMENTS, True), )), ))
+R110 = (ACROSS, (), (), C29, ((0, COMPLEX_ELEMENTS, 0, ((COMPLEX_ELEMENTS, True), )), ))
+R111 = (ACROSS, (), (), C30, ((0, POSITIVE_DEFINITE, 0, ((POSITIVE_DEFINITE, True), )), ))
 
 RULES = {
     Adjoint: {
@@ -427,8 +426,8 @@ RULES = {
     },
     ZeroMatrix: {
         FULLRANK: (R100, R101, R102,),
-        INVERTIBLE: (R103, R104,),
-        POSITIVE_DEFINITE: (R105, R106,),
+        POSITIVE_DEFINITE: (R103, R104,),
+        INVERTIBLE: (R105,),
         INTEGER_ELEMENTS: (R22,),
         REAL_ELEMENTS: (R22,),
         COMPLEX_ELEMENTS: (R22,),
@@ -442,29 +441,29 @@ RULES = {
 
 SCALAR_RULES = {
     Determinant: {
-        REAL: (R107, R108,),
-        COMPLEX: (R107, R109,),
-        POSITIVE: (R107,),
-        NEGATIVE: (R107,),
-        ZERO: (R107,),
-        NONZERO: (R107,),
-        NONPOSITIVE: (R107,),
-        NONNEGATIVE: (R107,),
-        INTEGER: (R110,),
-        FINITE: (R111,),
+        REAL: (R106, R107,),
+        COMPLEX: (R106, R108,),
+        POSITIVE: (R106,),
+        NEGATIVE: (R106,),
+        ZERO: (R106,),
+        NONZERO: (R106,),
+        NONPOSITIVE: (R106,),
+        NONNEGATIVE: (R106,),
+        INTEGER: (R109,),
+        FINITE: (R110,),
     },
     MatrixElement: {
-        INTEGER: (R110,),
-        REAL: (R108,),
-        COMPLEX: (R109,),
-        FINITE: (R111,),
+        INTEGER: (R109,),
+        REAL: (R107,),
+        COMPLEX: (R108,),
+        FINITE: (R110,),
     },
     Trace: {
-        REAL: (R112, R108,),
-        COMPLEX: (R112, R109,),
-        NEGATIVE: (R112,),
-        NONNEGATIVE: (R112,),
-        INTEGER: (R110,),
-        FINITE: (R111,),
+        REAL: (R111, R107,),
+        COMPLEX: (R111, R108,),
+        NEGATIVE: (R111,),
+        NONNEGATIVE: (R111,),
+        INTEGER: (R109,),
+        FINITE: (R110,),
     },
 }

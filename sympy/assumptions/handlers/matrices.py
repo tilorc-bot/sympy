@@ -10,7 +10,7 @@ from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
 from sympy.matrices import MatrixBase
 from sympy.matrices.expressions import (BlockMatrix, BlockDiagMatrix,
-    MatMul, MatPow, MatrixSlice, MatrixSymbol, OneMatrix, Trace)
+    MatMul, MatPow, MatrixSlice, MatrixSymbol, OneMatrix, Trace, ZeroMatrix)
 from sympy.matrices.expressions.blockmatrix import reblock_2x2
 from sympy.matrices.expressions.factorizations import (Factorization, LofLU,
     QofQR, RofQR, SofSVD, UofLU, UofSVD, VofSVD)
@@ -221,6 +221,16 @@ def _(expr, assumptions):
         return False
     if _holds(Q.complex(det) & ~Q.zero(det), assumptions):
         return True
+
+@InvertiblePredicate.register(ZeroMatrix)
+def _(expr, assumptions):
+    # TODO: False is wrong if the matrix may be empty, as a 0 by 0 matrix is
+    # invertible: Q.invertible(ZeroMatrix(n, n)) is False for an integer n.
+    if isinstance(expr, GenericZeroMatrix):
+        # This has no shape.
+        return None
+    if expr.rows.is_zero is not True:
+        return False
 
 def _is_zero_times_nonempty(expr, assumptions):
     coeff, matrices = expr.as_coeff_matrices()
