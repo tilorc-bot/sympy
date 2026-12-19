@@ -1530,6 +1530,9 @@ def test_conditionset():
     assert dumeq(solveset(Eq(-I*(exp(I*x) - exp(-I*x))/2, 1), x
         ), imageset(Lambda(n, 2*n*pi + pi/2), S.Integers))
 
+    assert solveset(cos(x) >= 0, x, domain=S.Reals
+        ).dummy_eq(ConditionSet(x, cos(x) >= 0, S.Reals))
+
     assert solveset(x + sin(x) > 1, x, domain=S.Reals
         ).dummy_eq(ConditionSet(x, x + sin(x) > 1, S.Reals))
 

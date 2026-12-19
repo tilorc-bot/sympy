@@ -21,6 +21,7 @@ from sympy.solvers.inequalities import (reduce_inequalities,
                                         reduce_rational_inequalities,
                                         solve_univariate_inequality as isolve,
                                         reduce_abs_inequality,
+                                        _solve_univariate_inequality_with_domain,
                                         _solve_inequality)
 from sympy.polys.rootoftools import rootof
 from sympy.solvers.solvers import solve
@@ -338,21 +339,30 @@ def test_solve_univariate_inequality():
 
 
 def test_trig_inequalities():
-    # all the inequalities are solved in a periodic interval.
-    assert isolve(sin(x) < S.Half, x, relational=False) == \
-        Union(Interval(0, pi/6, False, True), Interval.open(pi*Rational(5, 6), 2*pi))
-    assert isolve(sin(x) > S.Half, x, relational=False) == \
-        Interval(pi/6, pi*Rational(5, 6), True, True)
-    assert isolve(cos(x) < S.Zero, x, relational=False) == \
-        Interval(pi/2, pi*Rational(3, 2), True, True)
-    assert isolve(cos(x) >= S.Zero, x, relational=False) == \
-        Union(Interval(0, pi/2), Interval.Ropen(pi*Rational(3, 2), 2*pi))
+    period = Interval.Ropen(0, 2*pi)
+    for expr, domain, expected in [
+        (sin(x) < S.Half, period, Union(Interval.Ropen(0, pi/6), Interval.open(5*pi/6, 2*pi))),
+        (sin(x) > S.Half, period, Interval.open(pi/6, 5*pi/6)),
+        (cos(x) < 0, period, Interval.open(pi/2, 3*pi/2)),
+        (cos(x) >= 0, period, Union(Interval(0, pi/2), Interval.Ropen(3*pi/2, 2*pi))),
+        (tan(x) < 1, Interval.Ropen(0, pi), Union(Interval.Ropen(0, pi/4), Interval.open(pi/2, pi))),
+        (sin(x) <= 0, period, Union(FiniteSet(0), Interval.Ropen(pi, 2*pi))),
+    ]:
+        assert _solve_univariate_inequality_with_domain(expr, x) == (expected, domain)
+        assert isolve(expr, x, False, domain) == expected
+        raises(NotImplementedError, lambda: isolve(expr, x, relational=False))
 
-    assert isolve(tan(x) < S.One, x, relational=False) == \
-        Union(Interval.Ropen(0, pi/4), Interval.open(pi/2, pi))
+    raises(NotImplementedError, lambda: isolve(sin(x) > 0, x))
+    raises(NotImplementedError, lambda: isolve(sin(x) > 0, x, domain=Interval(0, oo)))
+    raises(NotImplementedError, lambda: isolve(1/sin(x)**2 >= 1, x))
+    raises(NotImplementedError, lambda: isolve(exp(x)*sin(x) > 0, x))
+    raises(NotImplementedError, lambda: isolve(x/sin(x) > 0, x))
 
-    assert isolve(sin(x) <= S.Zero, x, relational=False) == \
-        Union(FiniteSet(S.Zero), Interval.Ropen(pi, 2*pi))
+    assert isolve(sin(x) >= 0, x, False, Interval(0, 2*pi)) == Union(
+        Interval(0, pi), FiniteSet(2*pi))
+    assert isolve(sin(x) > 0, x, domain=Interval(2*pi, 3*pi)) == And(2*pi < x, x < 3*pi)
+    assert isolve(sin(x) > 0, x, False, FiniteSet(-pi/2, 5*pi/2)) == FiniteSet(5*pi/2)
+    assert isolve(1/sin(x)**2 >= 1, x, False, Interval(0, pi)) == Interval.open(0, pi)
 
     assert isolve(sin(x) <= S.One, x, relational=False) == S.Reals
     assert isolve(cos(x) < S(-2), x, relational=False) == S.EmptySet

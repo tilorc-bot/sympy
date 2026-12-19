@@ -9,7 +9,7 @@ from sympy.core.relational import (Lt, Gt, Eq, Ne, Relational,
 from sympy.core.sorting import ordered
 from sympy.functions.elementary.miscellaneous import Max, Min
 from sympy.logic.boolalg import (And, Boolean, distribute_and_over_or, Not,
-    true, false, Or, ITE, simplify_logic, to_cnf, distribute_or_over_and)
+    true, false, Or, ITE, simplify_logic, to_dnf)
 from sympy.utilities.iterables import uniq, sift, common_prefix
 from sympy.utilities.misc import filldedent, func_name
 
@@ -544,7 +544,9 @@ class Piecewise(DefinedFunction):
 
         # handle a Piecewise with lo <= hi and no x-independent relationals
         # -----------------------------------------------------------------
-        ok, abei = self._intervals(x)
+        from sympy.sets.sets import Interval
+        domain = Interval(lo, hi) if lo.is_comparable and hi.is_comparable else S.Reals
+        ok, abei = self._intervals(x, domain=domain)
         if not ok:
             from sympy.integrals.integrals import Integral
             # not being able to do the interval of f(x) can
@@ -586,7 +588,7 @@ class Piecewise(DefinedFunction):
                 upto = b
         return sum
 
-    def _intervals(self, sym, err_on_Eq=False):
+    def _intervals(self, sym, err_on_Eq=False, domain=None):
         r"""Return a bool and a message (when bool is False), else a
         list of unique tuples, (a, b, e, i), where a and b
         are the lower and upper bounds in which the expression e of
@@ -599,7 +601,8 @@ class Piecewise(DefinedFunction):
         routine should have removed such relationals before calling
         this routine.
 
-        The evaluated conditions will be returned as ranges.
+        The evaluated conditions will be returned as ranges that need
+        only agree with the conditions within ``domain``.
         Discontinuous ranges will be returned separately with
         identical expressions. The first condition that evaluates to
         True will be returned as the last tuple with a, b = -oo, oo.
@@ -607,6 +610,8 @@ class Piecewise(DefinedFunction):
         from sympy.solvers.inequalities import _solve_inequality
 
         assert isinstance(self, Piecewise)
+        if domain is None:
+            domain = S.Reals
 
         def nonsymfail(cond):
             return False, filldedent('''
@@ -617,10 +622,12 @@ class Piecewise(DefinedFunction):
             if sym not in r.free_symbols:
                 return nonsymfail(r)
             try:
-                rv = _solve_inequality(r, sym)
+                rv = _solve_inequality(r, sym, domain=domain)
             except NotImplementedError:
                 return False, 'Unable to solve relational %s for %s.' % (r, sym)
             if isinstance(rv, Relational):
+                if rv.rhs == sym:
+                    rv = rv.reversed
                 free = rv.args[1].free_symbols
                 if rv.args[0] != sym or sym in free:
                     return False, 'Unable to solve relational %s for %s.' % (r, sym)
@@ -671,9 +678,7 @@ class Piecewise(DefinedFunction):
                     return False, 'encountered Eq condition: %s' % cond
                 continue  # zero width interval
 
-            cond = to_cnf(cond)
-            if isinstance(cond, And):
-                cond = distribute_or_over_and(cond)
+            cond = to_dnf(cond)
 
             if isinstance(cond, Or):
                 expr_cond.extend(

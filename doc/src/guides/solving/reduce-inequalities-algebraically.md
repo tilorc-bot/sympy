@@ -199,22 +199,22 @@ NotImplementedError: The inequality, -_y + x**2 - 4 < 0, cannot be solved using
 solve_univariate_inequality.
 ```
 
-### Not All Results Are Returned for Periodic Functions
+### Periodic Inequalities
 
-The results returned for trigonometric inequalities are restricted in its
-periodic interval. {func}`~.reduce_inequalities` tries to return just enough
-solutions so that all (infinitely many) solutions can generated from the
-returned solutions by adding integer multiples of the {func}`~.periodicity` of
-the equation, here $2\pi$.
+The inequality $2\cos(x) < 1$ holds on $(\pi/3, 5\pi/3)$ and every
+translation of that interval by an integer multiple of $2\pi$.
+When {func}`~.reduce_inequalities` cannot express the full solution it
+raises `NotImplementedError`. You can use {func}`~.solve_univariate_inequality`
+to find the solution on a bounded interval, or {func}`~.solveset` to
+keep the condition on the whole real line.
 
 ```py
->>> from sympy import reduce_inequalities, cos
->>> from sympy.abc import x, y
->>> from sympy.calculus.util import periodicity
->>> reduce_inequalities([2*cos(x) < 1, x > 0], x)
-(0 < x) & (x < oo) & (pi/3 < x) & (x < 5*pi/3)
->>> periodicity(2*cos(x), x)
-2*pi
+>>> from sympy import S, Interval, cos, pi, solve_univariate_inequality, solveset
+>>> from sympy.abc import x
+>>> solve_univariate_inequality(2*cos(x) < 1, x, False, Interval(-pi, pi))
+Union(Interval.Ropen(-pi, -pi/3), Interval.Lopen(pi/3, pi))
+>>> solveset(2*cos(x) < 1, x, S.Reals)
+ConditionSet(x, 2*cos(x) < 1, Reals)
 ```
 
 ## Not All Systems of Inequalities Can Be Reduced

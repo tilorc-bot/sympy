@@ -15,7 +15,7 @@ from sympy.functions.elementary.complexes import Abs
 from sympy.logic import And
 from sympy.polys import Poly, PolynomialError, parallel_poly_from_expr
 from sympy.polys.polyutils import _nsort
-from sympy.solvers.solveset import solvify, solveset
+from sympy.solvers.solveset import solveset
 from sympy.utilities.iterables import sift, iterable
 from sympy.utilities.misc import filldedent
 
@@ -397,36 +397,36 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     gen : Symbol
         The variable for which the inequality is solved
     relational : bool
-        A Relational type output is expected or not
+        Whether to return the solution as a Boolean expression
     domain : Set
         The domain over which the equation is solved
     continuous: bool
         True if expr is known to be continuous over the given domain
         (and so continuous_domain() does not need to be called on it)
 
+    Returns
+    =======
+
+    Boolean or Set
+        The solution on the entire requested domain, as a Boolean expression
+        if ``relational`` is True (default) or as a Set otherwise.
+
     Raises
     ======
 
     NotImplementedError
-        The solution of the inequality cannot be determined due to limitation
-        in :func:`sympy.solvers.solveset.solvify`.
-
-    Notes
-    =====
-
-    Currently, we cannot solve all the inequalities due to limitations in
-    :func:`sympy.solvers.solveset.solvify`. Also, the solution returned for trigonometric inequalities
-    are restricted in its periodic interval.
+        If the solution cannot be determined on the entire domain. For
+        periodic inequalities, try specifying a bounded interval.
 
     See Also
     ========
 
-    sympy.solvers.solveset.solvify: solver returning solveset solutions with solve's output API
+    sympy.solvers.solveset.solveset
 
     Examples
     ========
 
-    >>> from sympy import solve_univariate_inequality, Symbol, sin, Interval, S
+    >>> from sympy import solve_univariate_inequality, Symbol, sin, Interval, pi, S
     >>> x = Symbol('x')
 
     >>> solve_univariate_inequality(x**2 >= 4, x)
@@ -439,9 +439,25 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     >>> solve_univariate_inequality(x**2 >= 4, x, False, domain)
     Interval(2, oo)
 
-    >>> solve_univariate_inequality(sin(x) > 0, x, relational=False)
+    >>> solve_univariate_inequality(sin(x) > 0, x, False, Interval(0, 2*pi))
     Interval.open(0, pi)
 
+    """
+    solution, solved_domain = _solve_univariate_inequality_with_domain(
+        expr, gen, domain, continuous)
+    if solved_domain != domain:
+        raise NotImplementedError(filldedent("""
+            The inequality, %s, could only be solved on %s.
+            """ % (expr, solved_domain)))
+    return solution.as_relational(gen) if relational else solution
+
+
+def _solve_univariate_inequality_with_domain(expr, gen, domain=S.Reals, continuous=False):
+    """Return (solution, solved_domain) as sets.
+
+    The solution is exact on solved_domain, a subset of domain. Outside
+    solved_domain no conclusion can be drawn, even if the solution is empty.
+    In particular, a periodic inequality may only be solved on one period.
     """
     from sympy.solvers.solvers import denoms
 
@@ -450,23 +466,17 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
         Inequalities in the complex domain are
         not supported. Try the real domain by
         setting domain=S.Reals'''))
-    elif domain is not S.Reals:
-        rv = solve_univariate_inequality(
-        expr, gen, relational=False, continuous=continuous).intersection(domain)
-        if relational:
-            rv = rv.as_relational(gen)
-        return rv
-    else:
-        pass  # continue with attempt to solve in Real domain
+
+    requested_domain = domain
+    solved_domain = domain
+    domain = S.Reals
 
     # This keeps the function independent of the assumptions about `gen`.
     # `solveset` makes sure this function is called only when the domain is
     # real.
     _gen = gen
-    _domain = domain
     if gen.is_extended_real is False:
-        rv = S.EmptySet
-        return rv if not relational else rv.as_relational(_gen)
+        return S.EmptySet, requested_domain
     elif gen.is_extended_real is None:
         gen = Dummy('gen', extended_real=True)
         try:
@@ -499,7 +509,9 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
             frange = function_range(e, gen, domain)
 
             rel = expr.rel_op
-            if rel in ('<', '<='):
+            if rel == '==' and frange.contains(0) is S.false:
+                rv = S.EmptySet
+            elif rel in ('<', '<='):
                 if expr.func(frange.sup, 0):
                     rv = domain
                 elif not expr.func(frange.inf, 0):
@@ -511,22 +523,34 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 elif not expr.func(frange.sup, 0):
                     rv = S.EmptySet
 
-            inf, sup = domain.inf, domain.sup
-            if sup - inf is S.Infinity:
-                domain = Interval(0, period, False, True).intersect(_domain)
-                _domain = domain
+            # A range bound does not show that the expression is defined
+            # everywhere, e.g. 1/sin(x)**2 >= 1.
+            if rv is domain and not continuous and continuous_domain(e, gen, domain) != domain:
+                rv = None
+
+            if rv is None:
+                if (isinstance(requested_domain, (Interval, FiniteSet, Union))
+                        and requested_domain.inf.is_finite and requested_domain.sup.is_finite):
+                    domain = Interval(requested_domain.inf, requested_domain.sup)
+                else:
+                    domain = Interval.Ropen(0, period)
+                    solved_domain = domain.intersect(requested_domain)
 
         if rv is None:
+            def finite_roots(f):
+                roots = solveset(f, gen, domain)
+                if not roots.is_FiniteSet:
+                    raise NotImplementedError
+                return list(roots)
+
             n, d = e.as_numer_denom()
             try:
                 if gen not in n.free_symbols and len(e.free_symbols) > 1:
                     raise ValueError
-                # this might raise ValueError on its own
-                # or it might give None...
-                solns = solvify(e, gen, domain)
-                if solns is None:
-                    # in which case we raise ValueError
-                    raise ValueError
+                solns = finite_roots(e)
+                singularities = []
+                for d in denoms(expr, gen):
+                    singularities.extend(finite_roots(d))
             except (ValueError, NotImplementedError):
                 # replace gen with generic x since it's
                 # univariate anyway
@@ -563,9 +587,6 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                     raise NotImplementedError(
                         'relationship did not evaluate: %s' % r)
 
-            singularities = []
-            for d in denoms(expr, gen):
-                singularities.extend(solvify(d, gen, domain))
             if not continuous:
                 domain = continuous_domain(expanded_e, gen, domain)
 
@@ -673,12 +694,11 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 sol_sets.append(Interval.open(start, end))
 
             if coeffI != S.Zero and check:
-                rv = (make_real).intersect(_domain)
+                rv = make_real
             else:
-                rv = Intersection(
-                    (Union(*sol_sets)), make_real, _domain).subs(gen, _gen)
+                rv = Intersection(Union(*sol_sets), make_real).subs(gen, _gen)
 
-    return rv if not relational else rv.as_relational(_gen)
+    return rv.intersect(solved_domain), solved_domain
 
 
 def _pt(start, end):
@@ -714,11 +734,12 @@ def _pt(start, end):
     return pt
 
 
-def _solve_inequality(ie, s, linear=False):
+def _solve_inequality(ie, s, linear=False, domain=S.Reals):
     """Return the inequality with s isolated on the left, if possible.
     If the relationship is non-linear, a solution involving And or Or
     may be returned. False or True are returned if the relationship
-    is never True or always True, respectively.
+    is never True or always True, respectively. The result need only be
+    equivalent to the input on ``domain``.
 
     If `linear` is True (default is False) an `s`-dependent expression
     will be isolated on the left, if possible
@@ -825,7 +846,7 @@ def _solve_inequality(ie, s, linear=False):
             try:
                 rv = reduce_rational_inequalities([[ie]], s)
             except PolynomialError:
-                rv = solve_univariate_inequality(ie, s)
+                rv = solve_univariate_inequality(ie, s, domain=domain)
             # remove restrictions wrt +/-oo that may have been
             # applied when using sets to simplify the relationship
             okoo = classify(ie, s, oo)

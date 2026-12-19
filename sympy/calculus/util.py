@@ -743,14 +743,17 @@ def is_convex(f, *syms, domain=S.Reals):
     """
     if len(syms) > 1 :
         return hessian(f, syms).is_positive_semidefinite
-    from sympy.solvers.inequalities import solve_univariate_inequality
+    from sympy.solvers.inequalities import _solve_univariate_inequality_with_domain
     f = _sympify(f)
     var = syms[0]
     if any(s in domain for s in singularities(f, var)):
         return False
     condition = f.diff(var, 2) < 0
-    if solve_univariate_inequality(condition, var, False, domain):
+    negative, solved_domain = _solve_univariate_inequality_with_domain(condition, var, domain)
+    if negative.is_empty is False:
         return False
+    if solved_domain != domain or negative.is_empty is None:
+        raise NotImplementedError("Cannot determine convexity on the entire domain.")
     return True
 
 
