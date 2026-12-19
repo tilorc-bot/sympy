@@ -4,117 +4,56 @@ This module defines base class for handlers and some core handlers:
 """
 from __future__ import annotations
 
-from sympy.assumptions import Q, AppliedPredicate
+from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
-from sympy.core import Basic, Symbol
-from sympy.core.logic import _fuzzy_group, fuzzy_and, fuzzy_or
-from sympy.core.numbers import NaN, Number
-from sympy.logic.boolalg import (And, BooleanTrue, BooleanFalse, conjuncts,
-    Equivalent, Implies, Not, Or)
+from sympy.concrete.expr_with_limits import ExprWithLimits
+from sympy.core import Basic
+from sympy.core.numbers import ComplexInfinity, Infinity, NaN, NegativeInfinity
+from sympy.core.logic import _fuzzy_group
 
 from ..predicates.common import CommutativePredicate, IsTruePredicate
+
+__all__ = ['CommutativePredicate', 'IsTruePredicate', 'test_closed_group']
 
 
 # CommutativePredicate
 
-@CommutativePredicate.register(Symbol)
-def _(expr, assumptions):
-    """Objects are expected to be commutative unless otherwise stated"""
-    assumps = conjuncts(assumptions)
-    if expr.is_commutative is not None:
-        return expr.is_commutative and not ~Q.commutative(expr) in assumps
-    if Q.commutative(expr) in assumps:
-        return True
-    elif ~Q.commutative(expr) in assumps:
-        return False
-    return True
-
 @CommutativePredicate.register(Basic)
 def _(expr, assumptions):
+    # TODO: an expression with a noncommutative argument can be commutative
+    # under the assumptions: with a noncommutative d, Q.commutative(x*d)
+    # given Q.zero(x) is False, and x*d is 0.
+    if expr.is_commutative is False:
+        return False
     for arg in expr.args:
         if not _ask_recursive(Q.commutative(arg), assumptions):
             return False
     return True
 
-@CommutativePredicate.register(Number)
-def _(expr, assumptions):
-    return True
-
-@CommutativePredicate.register(NaN)
-def _(expr, assumptions):
-    return True
-
-
-# IsTruePredicate
-
-@IsTruePredicate.register(bool)
-def _(expr, assumptions):
-    return expr
-
-@IsTruePredicate.register(BooleanTrue)
-def _(expr, assumptions):
-    return True
-
-@IsTruePredicate.register(BooleanFalse)
-def _(expr, assumptions):
-    return False
-
-@IsTruePredicate.register(AppliedPredicate)
-def _(expr, assumptions):
-    return _ask_recursive(expr, assumptions)
-
-@IsTruePredicate.register(Not)
-def _(expr, assumptions):
-    arg = expr.args[0]
-    if arg.is_Symbol:
-        # symbol used as abstract boolean object
-        return None
-    value = _ask_recursive(arg, assumptions=assumptions)
-    if value in (True, False):
-        return not value
-    else:
-        return None
-
-@IsTruePredicate.register(Or)
-def _(expr, assumptions):
-    result = False
-    for arg in expr.args:
-        p = _ask_recursive(arg, assumptions=assumptions)
-        if p is True:
-            return True
-        if p is None:
-            result = None
-    return result
-
-@IsTruePredicate.register(And)
-def _(expr, assumptions):
-    result = True
-    for arg in expr.args:
-        p = _ask_recursive(arg, assumptions=assumptions)
-        if p is False:
-            return False
-        if p is None:
-            result = None
-    return result
-
-@IsTruePredicate.register(Implies)
-def _(expr, assumptions):
-    p, q = expr.args
-    return _ask_recursive(~p | q, assumptions=assumptions)
-
-@IsTruePredicate.register(Equivalent)
-def _(expr, assumptions):
-    p, q = expr.args
-    pt = _ask_recursive(p, assumptions=assumptions)
-    if pt is None:
-        return None
-    qt = _ask_recursive(q, assumptions=assumptions)
-    if qt is None:
-        return None
-    return pt == qt
-
 
 #### Helper methods
+
+def _evaluable(expr):
+    """
+    Whether the expression is a number which can be evaluated numerically. A
+    number with an infinity or nan in it cannot: evaluation does not tell
+    infinities apart, and raises for some of them. The limits of a sum or an
+    integral are not part of its value and may be infinite.
+    """
+    return expr.is_number and not _has_infinity(expr)
+
+
+def _has_infinity(expr):
+    if isinstance(expr, _INFINITIES):
+        return True
+    if isinstance(expr, ExprWithLimits):
+        return _has_infinity(expr.function)
+    return any(_has_infinity(arg) for arg in expr.args)
+
+
+_INFINITIES = (Infinity, NegativeInfinity, ComplexInfinity, NaN)
+
+
 def test_closed_group(expr, assumptions, key):
     """
     Test for membership in a group with respect
@@ -122,11 +61,3 @@ def test_closed_group(expr, assumptions, key):
     """
     return _fuzzy_group(
         (_ask_recursive(key(a), assumptions) for a in expr.args), quick_exit=True)
-
-def ask_all(*queries, assumptions):
-    return fuzzy_and(
-        (_ask_recursive(query, assumptions) for query in queries))
-
-def ask_any(*queries, assumptions):
-    return fuzzy_or(
-        (_ask_recursive(query, assumptions) for query in queries))

@@ -1,26 +1,33 @@
 """
 Handlers for keys related to number theory: prime, even, odd, etc.
+
+Most of what is known about these is in ``sympy.assumptions.rules.numbers``.
 """
 from __future__ import annotations
 
 from sympy.assumptions import Q
 from sympy.assumptions.ask import _ask_recursive
-from sympy.core import Add, Basic, Expr, Float, Mul, Pow, S
-from sympy.core.numbers import (ImaginaryUnit, Infinity, Integer, NaN,
-    NegativeInfinity, NumberSymbol, Rational, int_valued)
-from sympy.functions import Abs, im, re
+from sympy.assumptions.handlers.common import _evaluable
+from sympy.core import Add, Basic, Float, Mul, Pow
+from sympy.core.numbers import NaN, int_valued
 from sympy.ntheory import isprime
-
-from sympy.multipledispatch import MDNotImplementedError
 
 from ..predicates.ntheory import (PrimePredicate, CompositePredicate,
     EvenPredicate, OddPredicate)
+
+__all__ = [
+    'PrimePredicate', 'CompositePredicate', 'EvenPredicate', 'OddPredicate',
+]
 
 
 # PrimePredicate
 
 def _PrimePredicate_number(expr, assumptions):
     # helper method
+    # TODO: round() raises TypeError for a number which is not evaluated, and
+    # that is taken to mean that it is not prime: Q.prime(UnevaluatedExpr(2))
+    # and Q.prime(Mod(7, 5, evaluate=False)) are False. round() raises
+    # ValueError for Integral(x, (x, -1, 1)), which is not caught.
     exact = not expr.atoms(Float)
     try:
         i = int(expr.round())
@@ -33,104 +40,29 @@ def _PrimePredicate_number(expr, assumptions):
     # when not exact, we won't give a True or False
     # since the number represents an approximate value
 
-@PrimePredicate.register(Expr)
-def _(expr, assumptions):
-    ret = expr.is_prime
-    if ret is None:
-        raise MDNotImplementedError
-    return ret
-
 @PrimePredicate.register(Basic)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _PrimePredicate_number(expr, assumptions)
 
-@PrimePredicate.register(Mul)
+@PrimePredicate.register_many(Mul, Pow)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _PrimePredicate_number(expr, assumptions)
-    for arg in expr.args:
-        if not _ask_recursive(Q.integer(arg), assumptions):
-            return None
-    for arg in expr.args:
-        if arg.is_number and arg.is_composite:
-            return False
-
-@PrimePredicate.register(Pow)
-def _(expr, assumptions):
-    """
-    Integer**Integer     -> !Prime
-    """
-    if expr.is_number:
-        return _PrimePredicate_number(expr, assumptions)
-    if _ask_recursive(Q.integer(expr.exp), assumptions) and \
-            _ask_recursive(Q.integer(expr.base), assumptions):
-        prime_base = _ask_recursive(Q.prime(expr.base), assumptions)
-        if prime_base is False:
-            return False
-        is_exp_one = _ask_recursive(Q.eq(expr.exp, 1), assumptions)
-        if is_exp_one is False:
-            return False
-        if prime_base is True and is_exp_one is True:
-            return True
-
-@PrimePredicate.register(Integer)
-def _(expr, assumptions):
-    return isprime(expr)
-
-@PrimePredicate.register_many(Rational, Infinity, NegativeInfinity, ImaginaryUnit)
-def _(expr, assumptions):
-    return False
-
-@PrimePredicate.register(Float)
-def _(expr, assumptions):
-    return _PrimePredicate_number(expr, assumptions)
-
-@PrimePredicate.register(NumberSymbol)
-def _(expr, assumptions):
-    return _PrimePredicate_number(expr, assumptions)
 
 @PrimePredicate.register(NaN)
 def _(expr, assumptions):
     return None
 
 
-# CompositePredicate
-
-@CompositePredicate.register(Expr)
-def _(expr, assumptions):
-    ret = expr.is_composite
-    if ret is None:
-        raise MDNotImplementedError
-    return ret
-
-@CompositePredicate.register(Basic)
-def _(expr, assumptions):
-    _positive = _ask_recursive(Q.positive(expr), assumptions)
-    if _positive:
-        _integer = _ask_recursive(Q.integer(expr), assumptions)
-        if _integer:
-            _prime = _ask_recursive(Q.prime(expr), assumptions)
-            if _prime is None:
-                return
-            # Positive integer which is not prime is not
-            # necessarily composite
-            _is_one = _ask_recursive(Q.eq(expr, 1), assumptions)
-            if _is_one:
-                return False
-            if _is_one is None:
-                return None
-            return not _prime
-        else:
-            return _integer
-    else:
-        return _positive
-
-
 # EvenPredicate
 
 def _EvenPredicate_number(expr, assumptions):
     # helper method
+    # TODO: round() raises TypeError for a number which is not evaluated, and
+    # that is taken to mean that it is not even: Q.even(UnevaluatedExpr(0)) is
+    # False, and so Q.odd(Mod(10, 5, evaluate=False)) is True. round() raises
+    # ValueError for Integral(x, (x, -1, 1)), which is not caught.
     if isinstance(expr, (float, Float)):
         if int_valued(expr):
             return None
@@ -143,139 +75,29 @@ def _EvenPredicate_number(expr, assumptions):
         return False
     return i % 2 == 0
 
-@EvenPredicate.register(Expr)
-def _(expr, assumptions):
-    ret = expr.is_even
-    if ret is None:
-        raise MDNotImplementedError
-    return ret
-
 @EvenPredicate.register(Basic)
 def _(expr, assumptions):
-    if expr.is_number:
+    if _evaluable(expr):
         return _EvenPredicate_number(expr, assumptions)
 
-@EvenPredicate.register(Mul)
+@EvenPredicate.register_many(Add, Pow)
 def _(expr, assumptions):
-    """
-    Even * Integer    -> Even
-    Even * Odd        -> Even
-    Integer * Odd     -> ?
-    Odd * Odd         -> Odd
-    Even * Even       -> Even
-    Integer * Integer -> Even if Integer + Integer = Odd
-    otherwise         -> ?
-    """
-    if expr.is_number:
+    if _evaluable(expr):
         return _EvenPredicate_number(expr, assumptions)
-    even, odd, irrational, acc = False, 0, False, 1
-    for arg in expr.args:
-        # check for all integers and at least one even
-        if _ask_recursive(Q.integer(arg), assumptions):
-            if _ask_recursive(Q.even(arg), assumptions):
-                even = True
-            elif _ask_recursive(Q.odd(arg), assumptions):
-                odd += 1
-            elif not even and acc != 1:
-                if _ask_recursive(Q.odd(acc + arg), assumptions):
-                    even = True
-        elif _ask_recursive(Q.irrational(arg), assumptions):
-            # one irrational makes the result False
-            # two makes it undefined
-            if irrational:
-                break
-            irrational = True
-        else:
-            break
-        acc = arg
-    else:
-        if irrational:
-            return False
-        if even:
-            return True
-        if odd == len(expr.args):
-            return False
-
-@EvenPredicate.register(Add)
-def _(expr, assumptions):
-    """
-    Even + Odd  -> Odd
-    Even + Even -> Even
-    Odd  + Odd  -> Even
-
-    """
-    if expr.is_number:
-        return _EvenPredicate_number(expr, assumptions)
-    _result = True
-    for arg in expr.args:
-        if _ask_recursive(Q.even(arg), assumptions):
-            pass
-        elif _ask_recursive(Q.odd(arg), assumptions):
-            _result = not _result
-        else:
-            break
-    else:
-        return _result
-
-@EvenPredicate.register(Pow)
-def _(expr, assumptions):
-    if expr.is_number:
-        return _EvenPredicate_number(expr, assumptions)
-    if _ask_recursive(Q.integer(expr.exp), assumptions):
-        if _ask_recursive(Q.positive(expr.exp), assumptions):
-            return _ask_recursive(Q.even(expr.base), assumptions)
-        elif _ask_recursive(~Q.negative(expr.exp) & Q.odd(expr.base), assumptions):
-            return False
-        elif expr.base is S.NegativeOne:
-            return False
-
-@EvenPredicate.register(Integer)
-def _(expr, assumptions):
-    return not bool(expr.p & 1)
-
-@EvenPredicate.register_many(Rational, Infinity, NegativeInfinity, ImaginaryUnit)
-def _(expr, assumptions):
-    return False
-
-@EvenPredicate.register(NumberSymbol)
-def _(expr, assumptions):
-    return _EvenPredicate_number(expr, assumptions)
-
-@EvenPredicate.register(Abs)
-def _(expr, assumptions):
-    if _ask_recursive(Q.real(expr.args[0]), assumptions):
-        return _ask_recursive(Q.even(expr.args[0]), assumptions)
-
-@EvenPredicate.register(re)
-def _(expr, assumptions):
-    if _ask_recursive(Q.real(expr.args[0]), assumptions):
-        return _ask_recursive(Q.even(expr.args[0]), assumptions)
-
-@EvenPredicate.register(im)
-def _(expr, assumptions):
-    if _ask_recursive(Q.real(expr.args[0]), assumptions):
-        return True
 
 @EvenPredicate.register(NaN)
 def _(expr, assumptions):
     return None
 
-
-# OddPredicate
-
-@OddPredicate.register(Expr)
+@EvenPredicate.register(Mul)
 def _(expr, assumptions):
-    ret = expr.is_odd
-    if ret is None:
-        raise MDNotImplementedError
-    return ret
-
-@OddPredicate.register(Basic)
-def _(expr, assumptions):
-    _integer = _ask_recursive(Q.integer(expr), assumptions)
-    if _integer:
-        _even = _ask_recursive(Q.even(expr), assumptions)
-        if _even is None:
-            return None
-        return not _even
-    return _integer
+    """
+    Integer * Integer -> Even if Integer + Integer = Odd
+    """
+    if _evaluable(expr):
+        return _EvenPredicate_number(expr, assumptions)
+    if not all(_ask_recursive(Q.integer(arg), assumptions) for arg in expr.args):
+        return None
+    for a, b in zip(expr.args, expr.args[1:]):
+        if a != 1 and _ask_recursive(Q.odd(a + b), assumptions):
+            return True
