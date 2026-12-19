@@ -296,6 +296,9 @@ def test_is_convex():
     assert is_convex(log(x) ,x) == False
     assert is_convex(x**2+y**2, x, y) == True
     assert is_convex(cos(x) + cos(y), x) == False
+    assert is_convex(cos(x), x, domain=Interval(2*pi, 7*pi/3)) == False
+    assert is_convex(cos(x), x, domain=Interval(pi, 4*pi/3)) == True
+    raises(NotImplementedError, lambda: is_convex(cos(x), x, domain=Interval(2*pi, oo)))
     assert is_convex(8*x**2 - 2*y**2, x, y) == False
 
 

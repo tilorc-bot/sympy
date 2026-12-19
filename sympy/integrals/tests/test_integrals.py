@@ -697,6 +697,15 @@ def test_integrate_max_min():
         sqrt(pi)*c/2 + exp(-c**2)/2
 
 
+def test_periodic_piecewise_limits():
+    t = Symbol('t', real=True)
+    assert integrate(Abs(sin(t)), (t, 0, 7*pi)) == 14
+    assert integrate(Abs(cos(t)), (t, -pi/2, 0)) == 1
+    assert integrate(Abs(cos(t)), (t, -pi/2, pi/2)) == 2
+    assert integrate(Abs(sin(t)*cos(t)), (t, pi, 2*pi)) == 1
+    assert integrate(Abs(cos(t))*sin(t), (t, -pi, pi)) == 0
+
+
 def test_integrate_Abs_sign():
     assert integrate(Abs(x), (x, -2, 1)) == Rational(5, 2)
     assert integrate(Abs(x), (x, 0, 1)) == S.Half
