@@ -630,6 +630,17 @@ class Integral(AddWithLimits):
                             function = ret
                             continue
 
+            if antideriv is None:
+                unevaluated = self.func(function, xab).factor()
+                # Factoring can expose absolute values. Integrate their
+                # branches separately so the conditions only need to be
+                # solved between the given limits.
+                if (len(xab) == 3 and all(i.is_real for i in xab[1:])
+                        and not function.has(Abs) and unevaluated.has(Abs)):
+                    pw = piecewise_fold(function.factor().rewrite(Piecewise))
+                    if isinstance(pw, Piecewise):
+                        antideriv = self._eval_integral(pw, xab[0], **eval_kwargs)
+
             final = hints.get('final', True)
             # dotit may be iterated but floor terms making atan and acot
             # continuous should only be added in the final round
@@ -659,7 +670,7 @@ class Integral(AddWithLimits):
 
             if antideriv is None:
                 undone_limits.append(xab)
-                function = self.func(*([function] + [xab])).factor()
+                function = unevaluated
                 factored_function = function.factor()
                 if not isinstance(factored_function, Integral):
                     function = factored_function
