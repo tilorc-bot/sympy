@@ -523,8 +523,6 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     Interval(2, oo)
 
     """
-    from sympy.solvers.solvers import denoms
-
     # Validate the domain and normalize the generator
     # -------------------------------------------------------------------------
     if domain.is_subset(S.Reals) is False:
@@ -545,7 +543,6 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     # `solveset` makes sure this function is called only when the domain is
     # real.
     _gen = gen
-    _domain = domain
     if gen.is_extended_real is False:
         rv = S.EmptySet
         return rv if not relational else rv.as_relational(_gen)
@@ -597,8 +594,21 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 elif not expr.func(frange.sup, 0):
                     rv = S.EmptySet
 
-    if rv is not None:
-        return rv if not relational else rv.as_relational(_gen)
+    if rv is None:
+        rv = _solve_by_sign_chart(expr, e, gen, domain, continuous, original_gen=_gen)
+
+    return rv if not relational else rv.as_relational(_gen)
+
+
+def _solve_by_sign_chart(expr, e, gen, domain, continuous, *, original_gen):
+    """Return the solution set of a normalized univariate relation.
+
+    Use the difference ``e`` for sign testing and the original relation
+    ``expr`` for the comparison operator and any cancelled denominators.
+    """
+    from sympy.solvers.solvers import denoms
+
+    requested_domain = domain
 
     # Step 1. Determine the partition points
     # -------------------------------------------------------------------------
@@ -724,7 +734,7 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 %s contains imaginary parts which cannot be
                 made 0 for any value of %s satisfying the
                 inequality, leading to relations like I < 0.
-                '''  % (expr.subs(gen, _gen), _gen)))
+                '''  % (expr.subs(gen, original_gen), original_gen)))
 
         make_real = make_real.intersect(im_sol)
 
@@ -765,12 +775,9 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
         sol_sets.append(Interval.open(start, end))
 
     if coeffI != S.Zero and check:
-        rv = (make_real).intersect(_domain)
-    else:
-        rv = Intersection(
-            (Union(*sol_sets)), make_real, _domain).subs(gen, _gen)
-
-    return rv if not relational else rv.as_relational(_gen)
+        return make_real.intersect(requested_domain)
+    return Intersection(
+        Union(*sol_sets), make_real, requested_domain).subs(gen, original_gen)
 
 
 def _pt(start, end):
