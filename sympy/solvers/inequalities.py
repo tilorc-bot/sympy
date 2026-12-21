@@ -525,6 +525,8 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     """
     from sympy.solvers.solvers import denoms
 
+    # Validate the domain and normalize the generator
+    # -------------------------------------------------------------------------
     if domain.is_subset(S.Reals) is False:
         raise NotImplementedError(filldedent('''
         Inequalities in the complex domain are
@@ -557,6 +559,8 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 which leads to an invalid comparison like I < 0.
                 '''))
 
+    # Handle constant expressions and periodic inequalities
+    # -------------------------------------------------------------------------
     rv = None
 
     if expr is S.true:
@@ -594,8 +598,7 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                     rv = S.EmptySet
 
         if rv is None:
-            # -----------------------------------------------------------------
-            # 1. Zeros, singularities and discontinuities
+            # Step 1. Determine the partition points
             # -----------------------------------------------------------------
             def finite_roots(f):
                 roots = solveset(f, gen, domain)
@@ -677,6 +680,8 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
             except NotImplementedError:
                 raise NotImplementedError('sorting of these roots is not supported')
 
+            # Handle expressions with complex coefficients
+            # -----------------------------------------------------------------
             # If expr contains imaginary coefficients, only take real
             # values of x for which the imaginary part is 0
             make_real = S.Reals
@@ -721,6 +726,8 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
 
                 make_real = make_real.intersect(im_sol)
 
+            # Steps 2 and 3. Test intervals and their partition points
+            # -----------------------------------------------------------------
             sol_sets = [S.EmptySet]
 
             start = domain.inf
@@ -730,15 +737,11 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
             for x in reals:
                 end = x
 
-                # -------------------------------------------------------------
-                # 2. Testing a single point in each such interval
-                # -------------------------------------------------------------
+                # Test a representative point in the interval.
                 if valid(_pt(start, end)):
                     sol_sets.append(Interval(start, end, True, True))
 
-                # -------------------------------------------------------------
-                # 3. The partition points themselves are considered separately.
-                # -------------------------------------------------------------
+                # Check the partition point separately.
                 if x in singularities:
                     singularities.remove(x)
                 else:
