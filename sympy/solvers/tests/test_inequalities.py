@@ -338,6 +338,20 @@ def test_solve_univariate_inequality():
         Eq(cos(x)**2 + sin(x)**2, 1), x))
 
 
+def test_bounded_trig_inequalities():
+    assert isolve(sin(x) > 0, x, False, Interval(0, 4*pi)) == Union(
+        Interval.open(0, pi), Interval.open(2*pi, 3*pi))
+    assert isolve(sin(x) > 0, x, domain=Interval(2*pi, 3*pi)) == And(2*pi < x, x < 3*pi)
+    assert isolve(sin(x) >= 0, x, False, Interval(0, 2*pi)) == Union(
+        Interval(0, pi), FiniteSet(2*pi))
+    assert isolve(sin(x) > 0, x, False, FiniteSet(-pi/2, 5*pi/2)) == FiniteSet(5*pi/2)
+    domain = Union(Interval(-pi, pi/2), Interval(2*pi, 3*pi))
+    assert isolve(sin(x) > 0, x, False, domain) == Union(
+        Interval.Lopen(0, pi/2), Interval.open(2*pi, 3*pi))
+    assert isolve(1/sin(x) > 0, x, False, Interval(0, 2*pi)) == Interval.open(0, pi)
+    raises(NotImplementedError, lambda: isolve(sin(x) > 0, x, domain=Interval(0, oo)))
+
+
 def test_trig_inequalities():
     raises(NotImplementedError, lambda: isolve(sin(x) < S.Half, x, relational=False))
     raises(NotImplementedError, lambda: isolve(sin(x) > S.Half, x, relational=False))

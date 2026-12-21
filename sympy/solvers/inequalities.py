@@ -509,6 +509,12 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
     >>> solve_univariate_inequality(x**2 >= 4, x, False, domain)
     Interval(2, oo)
 
+    A bounded interval can contain several periods of a trigonometric function.
+
+    >>> from sympy import pi, sin
+    >>> solve_univariate_inequality(sin(x) > 0, x, False, Interval(0, 4*pi))
+    Union(Interval.open(0, pi), Interval.open(2*pi, 3*pi))
+
     """
     from sympy.solvers.solvers import denoms
 
@@ -517,20 +523,14 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
         Inequalities in the complex domain are
         not supported. Try the real domain by
         setting domain=S.Reals'''))
-    elif domain is not S.Reals:
-        rv = solve_univariate_inequality(
-        expr, gen, relational=False, continuous=continuous).intersection(domain)
-        if relational:
-            rv = rv.as_relational(gen)
-        return rv
-    else:
-        pass  # continue with attempt to solve in Real domain
+
+    requested_domain = domain
+    domain = S.Reals
 
     # This keeps the function independent of the assumptions about `gen`.
     # `solveset` makes sure this function is called only when the domain is
     # real.
     _gen = gen
-    _domain = domain
     if gen.is_extended_real is False:
         rv = S.EmptySet
         return rv if not relational else rv.as_relational(_gen)
@@ -562,6 +562,11 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 rv = domain
             elif const is S.false:
                 rv = S.EmptySet
+        elif (period is not None and isinstance(requested_domain, (Interval, FiniteSet, Union))
+              and requested_domain.inf.is_finite and requested_domain.sup.is_finite):
+            # Search the enclosing interval so roots between points of a
+            # discrete or disconnected domain still separate sign regions.
+            domain = Interval(requested_domain.inf, requested_domain.sup)
         elif period is not None:
             frange = function_range(e, gen, domain)
 
@@ -738,11 +743,12 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                 sol_sets.append(Interval.open(start, end))
 
             if coeffI != S.Zero and check:
-                rv = (make_real).intersect(_domain)
+                rv = make_real
             else:
                 rv = Intersection(
-                    (Union(*sol_sets)), make_real, _domain).subs(gen, _gen)
+                    Union(*sol_sets), make_real).subs(gen, _gen)
 
+    rv = rv.intersect(requested_domain)
     return rv if not relational else rv.as_relational(_gen)
 
 
