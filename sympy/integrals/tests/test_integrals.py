@@ -804,17 +804,12 @@ def test_integrate_max_min():
 
 def test_issue_23223():
     t = Symbol('t', real=True)
-    assert integrate(Abs(cos(t)), (t, -pi/2, pi/2)) == Integral(
-        Piecewise((cos(t), cos(t) >= 0), (-cos(t), True)), (t, -pi/2, pi/2))
-    assert integrate(Abs(sin(t)), (t, 0, 7*pi)) == Integral(
-        Piecewise((sin(t), sin(t) >= 0), (-sin(t), True)), (t, 0, 7*pi))
-    assert integrate(Abs(sin(t)*cos(t)), (t, pi, 2*pi)) == Integral(
-        Piecewise((sin(t)*cos(t), sin(t)*cos(t) >= 0), (-sin(t)*cos(t), True)),
-        (t, pi, 2*pi))
-    assert integrate(Abs(cos(t))*sin(t), (t, -pi, pi)) == Integral(
-        Piecewise((sin(t)*cos(t), cos(t) >= 0), (-sin(t)*cos(t), True)), (t, -pi, pi))
-    assert integrate(Abs(cos(t)), (t, -pi/2, 0)) == Integral(
-        Piecewise((cos(t), cos(t) >= 0), (-cos(t), True)), (t, -pi/2, 0))
+    assert integrate(Abs(cos(t)), (t, -pi/2, pi/2)) == 2
+    assert integrate(Abs(sin(t)), (t, 0, 7*pi)) == 14
+    assert integrate(Abs(sin(t)), (t, 5*pi, 2*pi)) == -6
+    assert integrate(Abs(sin(t)*cos(t)), (t, pi, 2*pi)) == 1
+    assert integrate(Abs(cos(t))*sin(t), (t, -pi, pi)) == 0
+    assert integrate(Abs(cos(t)), (t, -pi/2, 0)) == 1
 
 
 def test_integrate_Abs_sign():

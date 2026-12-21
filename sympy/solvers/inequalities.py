@@ -785,11 +785,12 @@ def _pt(start, end):
     return pt
 
 
-def _solve_inequality(ie, s, linear=False):
+def _solve_inequality(ie, s, linear=False, domain=S.Reals):
     """Return the inequality with s isolated on the left, if possible.
     If the relationship is non-linear, a solution involving And or Or
     may be returned. False or True are returned if the relationship
-    is never True or always True, respectively.
+    is never True or always True, respectively. The result need only be
+    equivalent to the input on ``domain``.
 
     If `linear` is True (default is False) an `s`-dependent expression
     will be isolated on the left, if possible
@@ -904,7 +905,7 @@ def _solve_inequality(ie, s, linear=False):
             try:
                 rv = reduce_rational_inequalities([[(expr, ie.rel_op)]], s)
             except PolynomialError:
-                rv = solve_univariate_inequality(ie, s)
+                rv = solve_univariate_inequality(ie, s, domain=domain)
             # remove restrictions wrt +/-oo that may have been
             # applied when using sets to simplify the relationship
             okoo = classify(ie, s, oo)
