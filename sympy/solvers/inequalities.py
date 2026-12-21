@@ -594,7 +594,9 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
                     rv = S.EmptySet
 
         if rv is None:
+            # -----------------------------------------------------------------
             # 1. Zeros, singularities and discontinuities
+            # -----------------------------------------------------------------
             def finite_roots(f):
                 roots = solveset(f, gen, domain)
                 if not roots.is_FiniteSet:
@@ -728,11 +730,15 @@ def solve_univariate_inequality(expr, gen, relational=True, domain=S.Reals, cont
             for x in reals:
                 end = x
 
+                # -------------------------------------------------------------
                 # 2. Testing a single point in each such interval
+                # -------------------------------------------------------------
                 if valid(_pt(start, end)):
                     sol_sets.append(Interval(start, end, True, True))
 
+                # -------------------------------------------------------------
                 # 3. The partition points themselves are considered separately.
+                # -------------------------------------------------------------
                 if x in singularities:
                     singularities.remove(x)
                 else:
